@@ -1,0 +1,88 @@
+import numpy as np
+import jax.numpy as jnp
+
+from jax_sbgeom.flux_surfaces import ToroidalExtent
+from jax_sbgeom.interfaces.blanket_creation import (
+    Divertor,
+    LayeredDiscreteBlanketPlasmaTransformed,
+    _get_expanded_divertors,
+)
+
+
+class _PlanarSurface:
+    """Small parametrised surface adequate for topology tests."""
+
+    def cartesian_position(self, s, theta, phi):
+        return jnp.stack((theta, phi, jnp.zeros_like(theta) + s), axis=-1)
+
+    def normal(self, s, theta, phi):
+        return jnp.broadcast_to(jnp.array([0.0, 0.0, 1.0]), theta.shape + (3,))
+
+
+def _assert_watertight(faces):
+    edges = np.sort(
+        np.concatenate((faces[:, (0, 1)], faces[:, (1, 2)], faces[:, (0, 2)]), axis=0), axis=1
+    )
+    _, occurrences = np.unique(edges, axis=0, return_counts=True)
+    assert np.all(occurrences == 2)
+
+
+def test_replicated_divertor_is_clipped_to_model_and_meshes_closed_volumes():
+    divertor = Divertor(0.0, 0.5, 0.0, 0.4, ("Armor", "HeatSink"), (0.003, 0.02), replicate=4)
+    blanket = LayeredDiscreteBlanketPlasmaTransformed(
+        n_theta=10,
+        n_phi=10,
+        resolution_layers=(2, 2, 2),
+        toroidal_extent=ToroidalExtent(0.0, jnp.pi / 5),
+        divertors=(divertor,),
+    )
+
+    # Replication is defined in global 360-degree coordinates: only the copy at
+    # zero intersects this 36-degree model.
+    assert len(_get_expanded_divertors(blanket.divertors, blanket.toroidal_extent)) == 1
+    meshes = blanket.volume_surface_meshes(_PlanarSurface())
+    assert [material for _, _, material in meshes] == [None, None, "Armor", "HeatSink"]
+    for _, faces, _ in meshes:
+        _assert_watertight(np.asarray(faces))
+
+
+def test_full_toroidal_extent_is_accepted_for_a_full_divertor():
+    divertor = Divertor(0.0, 0.5, 0.0, ToroidalExtent.full(), ("Armor",), (0.003,))
+    blanket = LayeredDiscreteBlanketPlasmaTransformed(
+        n_theta=8,
+        n_phi=8,
+        resolution_layers=(2, 2),
+        toroidal_extent=ToroidalExtent.full(),
+        divertors=(divertor,),
+    )
+    meshes = blanket.volume_surface_meshes(_PlanarSurface())
+    assert [material for _, _, material in meshes] == [None, "Armor"]
+
+
+def test_divertor_uses_blanket_boundaries_at_its_poloidal_and_toroidal_cuts():
+    """The divertor stack must span the same radial range as the removed blanket."""
+    divertor = Divertor(0.2, 0.5, 0.1, 0.4, ("Armor", "HeatSink"), (0.003, 0.02))
+    blanket = LayeredDiscreteBlanketPlasmaTransformed(
+        n_theta=10,
+        n_phi=10,
+        resolution_layers=(2, 2, 2),
+        toroidal_extent=ToroidalExtent(0.0, 1.0),
+        divertors=(divertor,),
+    )
+
+    meshes = blanket.volume_surface_meshes(_PlanarSurface())
+    armor_points = np.asarray(next(points for points, _, material in meshes if material == "Armor"))
+    heat_sink_points = np.asarray(next(points for points, _, material in meshes if material == "HeatSink"))
+
+    # _PlanarSurface has z=s, so the two external blanket layers run from
+    # s=2 to s=4.  The old normal extrusion stopped at s=2.023 instead.
+    assert np.isclose(armor_points[:, 2].min(), 2.0)
+    assert np.isclose(heat_sink_points[:, 2].max(), 4.0)
+    assert np.isclose(armor_points[:, 2].max(), heat_sink_points[:, 2].min())
+
+
+def test_replica_intersection_handles_a_model_that_crosses_two_pi():
+    divertor = Divertor(0.0, 0.5, 0.1, 0.4, ("Armor",), (0.003,))
+    copies = _get_expanded_divertors((divertor,), ToroidalExtent(6.1, 6.5))
+    assert len(copies) == 1
+    assert np.isclose(copies[0].toroidal_start, 0.1 + 2 * np.pi)

@@ -54,6 +54,56 @@ def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_su
         return moab_core.create_elements(types.MBTRI, moab_connectivity)
     
     assert len(material_names) == discrete_blanket.n_physical_layers - 1, "Number of material names must be equal to number of blanket layers but got {} names for {} layers".format(len(material_names), discrete_blanket.n_physical_layers - 1)
+
+    # Divertors are not a radial extension of the existing blanket surfaces:
+    # each footprint cuts the blanket and is itself a closed multilayer volume.
+    # Build those components directly so every DAGMC volume has a watertight
+    # boundary and its own material name.
+    if discrete_blanket.divertors:
+        components = discrete_blanket.volume_surface_meshes(flux_surface)
+        blanket_materials = iter(material_names)
+        moab_core = core.Core()
+        dagmc_model = pydagmc.dagnav.Model(moab_core)
+        for points, connectivity, divertor_material in components:
+            material = divertor_material if divertor_material is not None else next(blanket_materials)
+            moab_vertices = moab_core.create_vertices(onp.asarray(points) * 100.0).to_array()
+            moab_surface = create_surface(moab_core, moab_vertices, onp.asarray(connectivity, dtype=onp.int32))
+            dagmc_surface = dagmc_model.create_surface()
+            dagmc_model.mb.add_entities(dagmc_surface.handle, moab_surface)
+            dagmc_model.create_volume()
+            volume = dagmc_model.volumes[-1]
+            dagmc_surface.senses = [volume, None]
+            material_group = pydagmc.Group.create(dagmc_model, name="mat:" + material)
+            material_group.add_set(volume)
+        if finitesize_coilset is not None:
+            if coil_material_name is None or discrete_coilset is None:
+                raise ValueError("coil_material_name and discrete_coilset are required when finitesize_coilset is provided")
+            coilset_trunc = jax_sbgeom.coils.coilset.filter_coilset_phi(
+                finitesize_coilset, discrete_coilset.toroidal_extent.start, discrete_coilset.toroidal_extent.end
+            )
+            coil_vertices, coil_connectivity = jax_sbgeom.coils.mesh_coilset_surface(
+                coilset_trunc, discrete_coilset.n_points_per_coil, discrete_coilset.width_R, discrete_coilset.width_phi
+            )
+            coil_vertices = moab_core.create_vertices(onp.asarray(coil_vertices) * 100.0).to_array()
+            coil_connectivity = onp.asarray(coil_connectivity, dtype=onp.int32).reshape(
+                coilset_trunc.n_coils, discrete_coilset.n_points_per_coil, 4, 2, 3
+            )
+            coil_connectivity = onp.moveaxis(coil_connectivity, 2, 1).reshape(coilset_trunc.n_coils, 4, -1, 3)
+            materials = ([coil_material_name] * coilset_trunc.n_coils if isinstance(coil_material_name, str)
+                         else coil_material_name)
+            if len(materials) != coilset_trunc.n_coils:
+                raise ValueError("coil_material_name must have one entry per coil")
+            for coil_faces, material in zip(coil_connectivity, materials):
+                dagmc_model.create_volume()
+                volume = dagmc_model.volumes[-1]
+                for faces in coil_faces:
+                    moab_surface = create_surface(moab_core, coil_vertices, faces)
+                    dagmc_surface = dagmc_model.create_surface()
+                    dagmc_model.mb.add_entities(dagmc_surface.handle, moab_surface)
+                    dagmc_surface.senses = [volume, None]
+                group = pydagmc.Group.create(dagmc_model, name="mat:" + material)
+                group.add_set(volume)
+        return dagmc_model
     
     surfaces = discrete_blanket.surface_mesh(flux_surface)
     # surfaces = [array[n_points, 3] , [[surf_0, 3], [surf_1, 3], ... ] ]
