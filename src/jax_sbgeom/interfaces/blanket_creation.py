@@ -602,10 +602,16 @@ def _build_divertor_volume_surface_meshes(blanket, surface):
     # much thicker than its requested thickness.
     n_blanket_layers = len(blanket_interfaces) - 1
     interface_stack = np.asarray(blanket_interfaces)
-    interface_distances = np.linalg.norm(np.diff(interface_stack, axis=0), axis=-1)
+    # Use one representative spacing for each blanket interval.  Selecting a
+    # different interval independently at every angular point can introduce
+    # folded radial blocks when the surface spacing varies slightly over the
+    # torus, producing valid edge counts but invalid DAGMC ray intersections.
+    interface_distances = np.median(
+        np.linalg.norm(np.diff(interface_stack, axis=0), axis=-1),
+        axis=(1, 2),
+    )
     cumulative_distances = np.concatenate(
-        (np.zeros_like(interface_distances[:1]), np.cumsum(interface_distances, axis=0)),
-        axis=0,
+        (np.array([0.0]), np.cumsum(interface_distances)),
     )
     total_distances = cumulative_distances[-1]
 
@@ -619,14 +625,13 @@ def _build_divertor_volume_surface_meshes(blanket, surface):
         for index in range(n_blanket_layers):
             lower_distance = cumulative_distances[index]
             upper_distance = cumulative_distances[index + 1]
-            denominator = np.where(upper_distance > lower_distance,
-                                   upper_distance - lower_distance, 1.0)
+            denominator = max(upper_distance - lower_distance, 1e-15)
             weight = np.clip((target - lower_distance) / denominator, 0.0, 1.0)
             candidate = (blanket_interfaces[index]
-                         + weight[..., None]
+                         + weight
                          * (blanket_interfaces[index + 1] - blanket_interfaces[index]))
-            selected = (target >= lower_distance) & (target <= upper_distance)
-            result = np.where(selected[..., None], candidate, result)
+            if lower_distance <= target <= upper_distance:
+                result = candidate
         return result
 
     for divertor, mask in zip(expanded, masks):
@@ -645,8 +650,7 @@ def _build_divertor_volume_surface_meshes(blanket, surface):
             side_surfaces = tuple(
                 blanket_interfaces[i]
                 for i in range(1, n_blanket_layers)
-                if np.any((start_distance < cumulative_distances[i])
-                          & (cumulative_distances[i] < end_distance))
+                if start_distance < cumulative_distances[i] < end_distance
             )
             meshes.append((*_component_shell(inner, outer, mask, True, phi_closed, side_surfaces), name))
     return [mesh for mesh in meshes if len(mesh[1])]
