@@ -19,6 +19,16 @@ class _PlanarSurface:
         return jnp.broadcast_to(jnp.array([0.0, 0.0, 1.0]), theta.shape + (3,))
 
 
+class _UnequalSpacingSurface(_PlanarSurface):
+    """Planar surface whose blanket interfaces have unequal radial spacing."""
+
+    def cartesian_position(self, s, theta, phi):
+        interface_s = jnp.arange(2.0, 9.0)
+        interface_z = jnp.array([0.0, 0.025, 0.525, 0.725, 0.785, 0.985, 1.045])
+        z = jnp.interp(s, interface_s, interface_z)
+        return jnp.stack((theta, phi, z + jnp.zeros_like(theta)), axis=-1)
+
+
 def _assert_watertight(faces):
     edges = np.sort(
         np.concatenate((faces[:, (0, 1)], faces[:, (1, 2)], faces[:, (0, 2)]), axis=0), axis=1
@@ -86,3 +96,31 @@ def test_replica_intersection_handles_a_model_that_crosses_two_pi():
     copies = _get_expanded_divertors((divertor,), ToroidalExtent(6.1, 6.5))
     assert len(copies) == 1
     assert np.isclose(copies[0].toroidal_start, 0.1 + 2 * np.pi)
+
+
+def test_divertor_thicknesses_follow_physical_spacing_not_layer_index():
+    divertor = Divertor(
+        0.0, 0.5, 0.0, 0.4,
+        ("Shield", "Breeding"),
+        (0.25, 0.246),
+    )
+    blanket = LayeredDiscreteBlanketPlasmaTransformed(
+        n_theta=10,
+        n_phi=10,
+        resolution_layers=(2, 2, 2, 2, 2, 2, 2),
+        toroidal_extent=ToroidalExtent(0.0, 1.0),
+        divertors=(divertor,),
+    )
+
+    meshes = blanket.volume_surface_meshes(_UnequalSpacingSurface())
+    shield = np.asarray(next(points for points, _, material in meshes if material == "Shield"))
+    breeding = np.asarray(next(points for points, _, material in meshes if material == "Breeding"))
+
+    # The first and last point blocks are the inner and outer boundaries.
+    # Compare corresponding vertices, not the total point count (which also
+    # includes preserved blanket interfaces used as side faces).
+    n_surface_points = 10 * 10
+    shield_width = shield[-n_surface_points:, 2] - shield[:n_surface_points, 2]
+    breeding_width = breeding[-n_surface_points:, 2] - breeding[:n_surface_points, 2]
+    ratio = np.median(shield_width / breeding_width)
+    assert np.isclose(ratio, 0.25 / 0.246, rtol=1e-6)

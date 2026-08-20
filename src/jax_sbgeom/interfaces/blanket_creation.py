@@ -595,19 +595,39 @@ def _build_divertor_volume_surface_meshes(blanket, surface):
     # phi cut faces whenever the blanket's transformed surfaces do not have
     # exactly that radial spacing.
     #
-    # Thicknesses specify the relative allocation of the replaced stack among
-    # divertor materials.  Interpolating between the two blanket boundaries
-    # keeps all external cut edges coincident, also for non-normal extensions.
+    # Thicknesses specify the allocation of the replaced stack among divertor
+    # materials.  Interpolate by the *physical* distance between the sampled
+    # blanket interfaces, rather than by interface index.  The latter makes a
+    # layer that happens to overlap the large blanket breeding layer appear
+    # much thicker than its requested thickness.
     n_blanket_layers = len(blanket_interfaces) - 1
+    interface_stack = np.asarray(blanket_interfaces)
+    interface_distances = np.linalg.norm(np.diff(interface_stack, axis=0), axis=-1)
+    cumulative_distances = np.concatenate(
+        (np.zeros_like(interface_distances[:1]), np.cumsum(interface_distances, axis=0)),
+        axis=0,
+    )
+    total_distances = cumulative_distances[-1]
 
     def divertor_interface(fraction):
-        """Return a point on the piecewise-linear blanket radial stack."""
+        """Return a point at ``fraction`` of the local physical stack path."""
         if fraction >= 1.0 - 1e-12:
             return blanket_interfaces[-1]
-        position = fraction * n_blanket_layers
-        lower = min(int(np.floor(position)), n_blanket_layers - 1)
-        weight = position - lower
-        return blanket_interfaces[lower] + weight * (blanket_interfaces[lower + 1] - blanket_interfaces[lower])
+
+        target = fraction * total_distances
+        result = np.array(blanket_interfaces[0], copy=True)
+        for index in range(n_blanket_layers):
+            lower_distance = cumulative_distances[index]
+            upper_distance = cumulative_distances[index + 1]
+            denominator = np.where(upper_distance > lower_distance,
+                                   upper_distance - lower_distance, 1.0)
+            weight = np.clip((target - lower_distance) / denominator, 0.0, 1.0)
+            candidate = (blanket_interfaces[index]
+                         + weight[..., None]
+                         * (blanket_interfaces[index + 1] - blanket_interfaces[index]))
+            selected = (target >= lower_distance) & (target <= upper_distance)
+            result = np.where(selected[..., None], candidate, result)
+        return result
 
     for divertor, mask in zip(expanded, masks):
         total_thickness = float(sum(divertor.thicknesses))
@@ -620,10 +640,13 @@ def _build_divertor_volume_surface_meshes(blanket, surface):
             # Preserve every blanket interface crossed by this material layer
             # in its side faces.  These coordinates are reused verbatim by the
             # adjacent blanket cut faces, in both angular directions.
+            start_distance = start_fraction * total_distances
+            end_distance = fraction * total_distances
             side_surfaces = tuple(
                 blanket_interfaces[i]
                 for i in range(1, n_blanket_layers)
-                if start_fraction < i / n_blanket_layers < fraction
+                if np.any((start_distance < cumulative_distances[i])
+                          & (cumulative_distances[i] < end_distance))
             )
             meshes.append((*_component_shell(inner, outer, mask, True, phi_closed, side_surfaces), name))
     return [mesh for mesh in meshes if len(mesh[1])]
