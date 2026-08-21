@@ -138,6 +138,11 @@ class Divertor:
         The poloidal start angle of the divertor in radians.
     poloidal_extent : float
         The poloidal extent (width) of the divertor in radians.
+    poloidal_end : float or None
+        Optional poloidal start angle at the toroidal end.  When supplied,
+        the divertor footprint follows a linearly varying poloidal angle in
+        the positive angular direction.  This allows complementary paths,
+        e.g. 85 -> 245 and 245 -> 85 through the opposite side.
     toroidal_start : float
         The toroidal start angle of the divertor in radians.
     toroidal_extent : float or ToroidalExtent
@@ -156,6 +161,7 @@ class Divertor:
     layer_names: tuple
     thicknesses: tuple
     replicate: int = 1
+    poloidal_end: float | None = None
 
     def __post_init__(self):
         """Validate the geometric, rather than meshing, part of a divertor."""
@@ -163,6 +169,8 @@ class Divertor:
             raise ValueError("replicate must be a positive integer")
         if self.poloidal_extent <= 0 or self.poloidal_extent > 2 * np.pi:
             raise ValueError("poloidal_extent must be in (0, 2*pi]")
+        if self.poloidal_end is not None and not np.isfinite(float(self.poloidal_end)):
+            raise ValueError("poloidal_end must be finite when provided")
         width = _divertor_toroidal_width(self)
         if width <= 0 or width > 2 * np.pi:
             raise ValueError("toroidal_extent must be in (0, 2*pi]")
@@ -394,11 +402,27 @@ def _divertor_toroidal_width(divertor: Divertor) -> float:
 
 def _angular_interval_contains(values, start, extent):
     """Membership in a positive angular interval, including a wrapping interval."""
-    values = np.mod(values, 2 * np.pi)
-    start = float(start) % (2 * np.pi)
+    values = np.asarray(values)
+    start = np.mod(np.asarray(start), 2 * np.pi)
     if extent >= 2 * np.pi - 1e-12:
         return np.ones_like(values, dtype=bool)
     return np.mod(values - start, 2 * np.pi) <= extent + 1e-12
+
+
+def _divertor_poloidal_start(divertor, phi):
+    """Poloidal lower edge, optionally following a toroidal trajectory."""
+    if divertor.poloidal_end is None:
+        return jnp.asarray(divertor.poloidal_start)
+    width = _divertor_toroidal_width(divertor)
+    fraction = jnp.clip(
+        ((phi - divertor.toroidal_start) % (2 * jnp.pi)) / width,
+        0.0, 1.0,
+    )
+    # Always take the positive angular branch.  In particular, 245 -> 85 is
+    # the 200-degree path (245 -> 445), not the -160-degree path, otherwise
+    # the two complementary divertors cross halfway through the period.
+    poloidal_delta = (divertor.poloidal_end - divertor.poloidal_start) % (2 * jnp.pi)
+    return divertor.poloidal_start + fraction * poloidal_delta
 
 
 def _get_divertor_mask(theta, phi, divertors):
@@ -422,7 +446,7 @@ def _get_divertor_mask(theta, phi, divertors):
     for div in divertors:
         # Poloidal check with wrapping
         theta_norm = theta % (2 * jnp.pi)
-        div_p_start = div.poloidal_start % (2 * jnp.pi)
+        div_p_start = _divertor_poloidal_start(div, phi) % (2 * jnp.pi)
         p_end = div_p_start + div.poloidal_extent
 
         p_mask = jnp.where(p_end > 2 * jnp.pi,
@@ -461,6 +485,7 @@ def _get_expanded_divertors(divertors, blanket_toroidal_extent):
                     expanded.append(Divertor(
                         poloidal_start=div.poloidal_start,
                         poloidal_extent=div.poloidal_extent,
+                        poloidal_end=div.poloidal_end,
                         toroidal_start=start,
                         toroidal_extent=width,
                         layer_names=div.layer_names,
@@ -571,7 +596,8 @@ def _build_divertor_volume_surface_meshes(blanket, surface):
 
     masks = []
     for divertor in expanded:
-        masks.append(_angular_interval_contains(tc, divertor.poloidal_start, divertor.poloidal_extent) &
+        poloidal_start = _divertor_poloidal_start(divertor, pc)
+        masks.append(_angular_interval_contains(tc, poloidal_start, divertor.poloidal_extent) &
                      _angular_interval_contains(pc, divertor.toroidal_start, _divertor_toroidal_width(divertor)))
     occupied = np.any(masks, axis=0) if masks else np.zeros_like(tc, dtype=bool)
     if len(masks) > 1:
