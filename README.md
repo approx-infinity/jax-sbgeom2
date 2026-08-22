@@ -1,8 +1,7 @@
-# jax-sbgeom
+# jax-sbgeom2
 
-A JAX-based Python package for differentiable stellarator geometry.
-
-Documentation: https://ipp-srs.github.io/jax-sbgeom/
+A JAX-based Python package for differentiable stellarator geometry.</br></br>
+**Documentation page: [https://approx-infinity.github.io/jax-sbgeom2](https://approx-infinity.github.io/jax-sbgeom2)**
 
 Key features:
 
@@ -17,6 +16,7 @@ Key features:
 - DAGMC interface for Monte-Carlo codes
 - BVH construction, ray-BVH traversal and shortest distances to mesh for flux surface fitting
 - Spline interpolations
+- parametric divertor implementation
 
 For a showcase of some of these features, see T.J. Bogaarts and F. Warmer (paper forthcoming). Alternatively, the examples reproduce exactly the figures given in the paper.
 
