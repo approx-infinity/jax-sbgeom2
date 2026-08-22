@@ -473,6 +473,12 @@ def _get_expanded_divertors(divertors, blanket_toroidal_extent):
     for div in divertors:
         delta = period / div.replicate
         width = _divertor_toroidal_width(div)
+        # A copy that crosses the 0/2*pi seam can be found twice below: once
+        # with a negative start and once with its equivalent start in the
+        # next turn.  The angular mesh uses periodic membership, so retaining
+        # both copies would make them occupy the same cells and look like an
+        # overlap.
+        seen_periodic_starts = set()
         for k in range(div.replicate):
             start_0 = (float(div.toroidal_start) + k * delta) % period
             # A partial blanket may straddle 0/2pi.  Translate the global copy
@@ -482,6 +488,10 @@ def _get_expanded_divertors(divertors, blanket_toroidal_extent):
             for turn in range(first_turn, last_turn + 1):
                 start = start_0 + turn * period
                 if start < b_end - 1e-12 and start + width > b_start + 1e-12:
+                    periodic_key = round(start % period, 12)
+                    if periodic_key in seen_periodic_starts:
+                        continue
+                    seen_periodic_starts.add(periodic_key)
                     expanded.append(Divertor(
                         poloidal_start=div.poloidal_start,
                         poloidal_extent=div.poloidal_extent,

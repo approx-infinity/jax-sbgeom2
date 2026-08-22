@@ -98,6 +98,34 @@ def test_replica_intersection_handles_a_model_that_crosses_two_pi():
     assert np.isclose(copies[0].toroidal_start, 0.1 + 2 * np.pi)
 
 
+def test_full_torus_does_not_duplicate_a_replica_at_the_periodic_seam():
+    common = dict(
+        poloidal_extent=0.5,
+        toroidal_start=-0.1,
+        toroidal_extent=0.2,
+        layer_names=("Armor",),
+        thicknesses=(0.003,),
+        replicate=5,
+    )
+    divertors = (
+        Divertor(poloidal_start=1.0, poloidal_end=1.5, **common),
+        Divertor(poloidal_start=3.0, poloidal_end=3.5, **common),
+    )
+    blanket = LayeredDiscreteBlanketPlasmaTransformed(
+        n_theta=10,
+        n_phi=10,
+        resolution_layers=(2, 2),
+        toroidal_extent=ToroidalExtent.full(),
+        divertors=divertors,
+    )
+
+    # Each source divertor has five physical replicas; the seam copy must not
+    # be emitted a second time with an equivalent start angle.
+    assert len(_get_expanded_divertors(blanket.divertors, blanket.toroidal_extent)) == 10
+    meshes = blanket.volume_surface_meshes(_PlanarSurface())
+    assert meshes
+
+
 def test_divertor_thicknesses_follow_physical_spacing_not_layer_index():
     divertor = Divertor(
         0.0, 0.5, 0.0, 0.4,
