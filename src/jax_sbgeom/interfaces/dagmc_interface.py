@@ -78,9 +78,17 @@ def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_su
         if finitesize_coilset is not None:
             if coil_material_name is None or discrete_coilset is None:
                 raise ValueError("coil_material_name and discrete_coilset are required when finitesize_coilset is provided")
-            coilset_trunc = jax_sbgeom.coils.coilset.filter_coilset_phi(
-                finitesize_coilset, discrete_coilset.toroidal_extent.start, discrete_coilset.toroidal_extent.end
-            )
+            # ``atan2``-based phi filtering uses the interval [-pi, pi].  A
+            # full-torus extent such as [0, 2*pi] must therefore bypass that
+            # filter, otherwise all coils with negative atan2 phi are lost.
+            if discrete_coilset.toroidal_extent.full_angle():
+                coilset_trunc = finitesize_coilset
+            else:
+                coilset_trunc = jax_sbgeom.coils.coilset.filter_coilset_phi(
+                    finitesize_coilset,
+                    discrete_coilset.toroidal_extent.start,
+                    discrete_coilset.toroidal_extent.end,
+                )
             coil_vertices, coil_connectivity = jax_sbgeom.coils.mesh_coilset_surface(
                 coilset_trunc, discrete_coilset.n_points_per_coil, discrete_coilset.width_R, discrete_coilset.width_phi
             )
@@ -165,7 +173,16 @@ def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_su
     if finitesize_coilset is not None:
         assert coil_material_name is not None, "coil_material_name must be provided when finitesize_coil is provided"
         assert discrete_coilset is not None, "discrete_coilset must be provided when finitesize_coil is provided"
-        coilset_trunc                    = jax_sbgeom.coils.coilset.filter_coilset_phi(finitesize_coilset, discrete_coilset.toroidal_extent.start, discrete_coilset.toroidal_extent.end)        
+        # See the divertor branch above: do not apply the [-pi, pi] phi
+        # filter to a full-torus coilset.
+        if discrete_coilset.toroidal_extent.full_angle():
+            coilset_trunc = finitesize_coilset
+        else:
+            coilset_trunc = jax_sbgeom.coils.coilset.filter_coilset_phi(
+                finitesize_coilset,
+                discrete_coilset.toroidal_extent.start,
+                discrete_coilset.toroidal_extent.end,
+            )
         coil_vertices, coil_connectivity = jax_sbgeom.coils.mesh_coilset_surface(coilset_trunc, discrete_coilset.n_points_per_coil, discrete_coilset.width_R, discrete_coilset.width_phi)        
         
         moab_coil_vertices = moab_core.create_vertices(onp.array(coil_vertices) * m_to_cm).to_array()        
