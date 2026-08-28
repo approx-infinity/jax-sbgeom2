@@ -7,6 +7,16 @@ from .blanket_creation import LayeredDiscreteBlanket, DiscreteFiniteSizeCoilSet
 import numpy as onp
 from typing import List
 
+
+def _moab_coordinates(vertices, conversion_factor=1.0):
+    """Return coordinates in the double-precision format required by PyMOAB."""
+    # JAX uses float32 by default unless x64 is explicitly enabled.  PyMOAB's
+    # ``create_vertices`` accepts only C-contiguous float64 coordinate arrays,
+    # so convert at this interface boundary rather than requiring callers to
+    # configure JAX globally.
+    return onp.ascontiguousarray(onp.asarray(vertices, dtype=onp.float64) * conversion_factor)
+
+
 def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_surface : FluxSurface, material_names  : List[str], finitesize_coilset : FiniteSizeCoilSet = None, discrete_coilset : DiscreteFiniteSizeCoilSet = None, coil_material_name : str = None):
     
     '''
@@ -66,7 +76,7 @@ def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_su
         dagmc_model = pydagmc.dagnav.Model(moab_core)
         for points, connectivity, divertor_material in components:
             material = divertor_material if divertor_material is not None else next(blanket_materials)
-            moab_vertices = moab_core.create_vertices(onp.asarray(points) * 100.0).to_array()
+            moab_vertices = moab_core.create_vertices(_moab_coordinates(points, 100.0)).to_array()
             moab_surface = create_surface(moab_core, moab_vertices, onp.asarray(connectivity, dtype=onp.int32))
             dagmc_surface = dagmc_model.create_surface()
             dagmc_model.mb.add_entities(dagmc_surface.handle, moab_surface)
@@ -92,7 +102,7 @@ def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_su
             coil_vertices, coil_connectivity = jax_sbgeom.coils.mesh_coilset_surface(
                 coilset_trunc, discrete_coilset.n_points_per_coil, discrete_coilset.width_R, discrete_coilset.width_phi
             )
-            coil_vertices = moab_core.create_vertices(onp.asarray(coil_vertices) * 100.0).to_array()
+            coil_vertices = moab_core.create_vertices(_moab_coordinates(coil_vertices, 100.0)).to_array()
             coil_connectivity = onp.asarray(coil_connectivity, dtype=onp.int32).reshape(
                 coilset_trunc.n_coils, discrete_coilset.n_points_per_coil, 4, 2, 3
             )
@@ -121,7 +131,7 @@ def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_su
 
     m_to_cm = 100
         
-    moab_vertices = moab_core.create_vertices(onp.array(surfaces[0]) * m_to_cm).to_array()
+    moab_vertices = moab_core.create_vertices(_moab_coordinates(surfaces[0], m_to_cm)).to_array()
 
     surface_ids = []
     for surface in surfaces[1]:        
@@ -185,7 +195,7 @@ def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_su
             )
         coil_vertices, coil_connectivity = jax_sbgeom.coils.mesh_coilset_surface(coilset_trunc, discrete_coilset.n_points_per_coil, discrete_coilset.width_R, discrete_coilset.width_phi)        
         
-        moab_coil_vertices = moab_core.create_vertices(onp.array(coil_vertices) * m_to_cm).to_array()        
+        moab_coil_vertices = moab_core.create_vertices(_moab_coordinates(coil_vertices, m_to_cm)).to_array()
         coil_connectivity_rs = onp.array(coil_connectivity, dtype=onp.int32).reshape(coilset_trunc.n_coils, discrete_coilset.n_points_per_coil, 4, 2, 3)
         coil_connectivity_rs = onp.moveaxis(coil_connectivity_rs, 2, 1)
         coil_connectivity_rs = coil_connectivity_rs.reshape(coilset_trunc.n_coils, 4, -1, 3)        
@@ -250,7 +260,7 @@ def tetrahedral_mesh_to_moab_mesh(vertices : jnp.ndarray, connectivity : jnp.nda
     
     
             
-    moab_vertices = moab_core.create_vertices(onp.array(vertices) * conversion_factor).to_array()    
+    moab_vertices = moab_core.create_vertices(_moab_coordinates(vertices, conversion_factor)).to_array()
     mesh_set      = moab_core.create_meshset()
     moab_core.add_entity(mesh_set, moab_vertices)
     connectivity  = onp.array(connectivity)    
