@@ -136,3 +136,8 @@ examples/data/*
 *.xml
 *.h5
 *.vtk
+
+blankets/*
+data/*
+divertor/*
+enrichment_analysis/*
