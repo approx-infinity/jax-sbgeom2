@@ -137,7 +137,4 @@ examples/data/*
 *.h5
 *.vtk
 
-/blankets/
-/data/
-/divertor/
-/enrichment_analysis/
+

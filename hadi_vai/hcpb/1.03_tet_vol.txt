@@ -1,0 +1,23 @@
+(jax-openmc) rifat@rifat-Veriton-S2690G-D22E2:~/jax-sbgeom2/hadi_vai/hcpb$ mbsize hcpb_no_div_360.h5m
+File hcpb_no_div_360.h5m:
+   type   count    total          minimum          average              rms          maximum         std.dev.
+------- ------- -------- ---------------- ---------------- ---------------- ---------------- ----------------
+    Tri  600000  2.4e+08           87.393           399.41           428.61           686.38           155.49
+1D Side 1800000    7e+07           2.9137            38.72           42.044           68.414           16.385
+ Vertex  300000
+
+(jax-openmc) rifat@rifat-Veriton-S2690G-D22E2:~/jax-sbgeom2/hadi_vai/hcpb$ mbsize hcpb_no_div_360_tally_mesh.h5m
+File hcpb_no_div_360_tally_mesh.h5m:
+   type     count    total          minimum          average              rms          maximum         std.dev.
+------- --------- -------- ---------------- ---------------- ---------------- ---------------- ----------------
+    Tet  10275000  1.3e+09          -4380.1           127.15           562.72           4277.8           548.16
+1D Side  61650000  1.9e+09          0.34001           30.475           33.581           113.84           14.104
+ Vertex   1725500
+
+
+
+Configuration:
+-------------
+n_theta_blanket = 50
+n_phi_blanket   = 100 * 5
+resolutions_blanket = [10, 2, 5, 20, 10, 6, 10, 6]
