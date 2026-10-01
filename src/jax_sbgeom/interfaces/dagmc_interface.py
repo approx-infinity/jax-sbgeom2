@@ -17,6 +17,113 @@ def _moab_coordinates(vertices, conversion_factor=1.0):
     return onp.ascontiguousarray(onp.asarray(vertices, dtype=onp.float64) * conversion_factor)
 
 
+def _canonical_vertex(vertex):
+    """Return a stable key for a MOAB vertex coordinate."""
+    # Coordinates entering this function have already been converted to the
+    # double precision representation used by MOAB.  The small rounding is
+    # only to make independently-created copies of the same interface robust
+    # to harmless last-bit differences; it is far below the geometry scale.
+    return tuple(onp.round(onp.asarray(vertex, dtype=onp.float64), 12))
+
+
+def _create_component_dagmc_model(components, pydagmc, core, types):
+    """Create DAGMC volumes while sharing coincident component interfaces.
+
+    ``volume_surface_meshes`` returns one closed mesh per material region.
+    Those meshes intentionally contain duplicate copies of interfaces between
+    neighboring regions.  Registering each closed mesh as one DAGMC surface
+    leaves coincident, unpaired surfaces in the model.  Different ray
+    tracers can then choose different copies at an interface.
+
+    This routine deduplicates vertices and triangles across all components.
+    A triangle occurring once is an exterior boundary; a triangle occurring
+    twice is an interface and receives both volume senses.
+    """
+    moab_core = core.Core()
+    dagmc_model = pydagmc.dagnav.Model(moab_core)
+
+    # Create all volumes first so their handles are available while surfaces
+    # are assembled.
+    volumes = []
+    materials = []
+    for _, _, material in components:
+        dagmc_model.create_volume()
+        volumes.append(dagmc_model.volumes[-1])
+        materials.append(material)
+
+    vertex_ids = {}
+    vertex_coordinates = []
+    triangle_occurrences = {}
+
+    for component_id, (points, connectivity, _) in enumerate(components):
+        points_cm = _moab_coordinates(points, 100.0)
+        local_to_global = []
+        for point in points_cm:
+            key = _canonical_vertex(point)
+            if key not in vertex_ids:
+                vertex_ids[key] = len(vertex_coordinates)
+                vertex_coordinates.append(point)
+            local_to_global.append(vertex_ids[key])
+
+        for triangle in onp.asarray(connectivity, dtype=onp.int64):
+            global_triangle = tuple(local_to_global[int(index)] for index in triangle)
+            key = tuple(sorted(global_triangle))
+            triangle_occurrences.setdefault(key, []).append(
+                (component_id, global_triangle)
+            )
+
+    if not vertex_coordinates:
+        raise ValueError("Cannot create a DAGMC model from empty component meshes")
+
+    moab_vertices = moab_core.create_vertices(
+        onp.ascontiguousarray(vertex_coordinates, dtype=onp.float64)
+    ).to_array()
+
+    # Group triangles by their pair of adjacent volumes.  A surface may have
+    # disconnected patches (for example the ten repeated divertors), and
+    # keeping one surface per volume pair is still valid DAGMC topology while
+    # avoiding duplicate coincident surfaces.
+    surfaces_by_sense = {}
+    for occurrences in triangle_occurrences.values():
+        if len(occurrences) > 2:
+            raise ValueError(
+                "A DAGMC triangle is shared by more than two component volumes"
+            )
+
+        first_component, first_triangle = occurrences[0]
+        if len(occurrences) == 1:
+            sense = (first_component, None)
+        else:
+            second_component, _ = occurrences[1]
+            if first_component == second_component:
+                raise ValueError("A component mesh contains a duplicate triangle")
+            sense = (first_component, second_component)
+
+        surfaces_by_sense.setdefault(sense, []).append(first_triangle)
+
+    for (first_component, second_component), triangles in surfaces_by_sense.items():
+        connectivity = onp.asarray(triangles, dtype=onp.int32)
+        moab_surface = moab_core.create_elements(
+            types.MBTRI, moab_vertices[connectivity]
+        )
+        dagmc_surface = dagmc_model.create_surface()
+        dagmc_model.mb.add_entities(dagmc_surface.handle, moab_surface)
+        first_volume = volumes[first_component]
+        second_volume = (
+            None if second_component is None else volumes[second_component]
+        )
+        dagmc_surface.senses = [first_volume, second_volume]
+
+    # Material tags remain one group per material name, matching the existing
+    # public behavior.  Repeated divertor copies therefore share a material
+    # group without sharing volume entities.
+    for volume, material in zip(volumes, materials):
+        material_group = pydagmc.Group.create(dagmc_model, name="mat:" + material)
+        material_group.add_set(volume)
+
+    return dagmc_model
+
+
 def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_surface : FluxSurface, material_names  : List[str], finitesize_coilset : FiniteSizeCoilSet = None, discrete_coilset : DiscreteFiniteSizeCoilSet = None, coil_material_name : str = None):
     
     '''
@@ -72,19 +179,21 @@ def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_su
     if discrete_blanket.divertors:
         components = discrete_blanket.volume_surface_meshes(flux_surface)
         blanket_materials = iter(material_names)
-        moab_core = core.Core()
-        dagmc_model = pydagmc.dagnav.Model(moab_core)
+        named_components = []
         for points, connectivity, divertor_material in components:
-            material = divertor_material if divertor_material is not None else next(blanket_materials)
-            moab_vertices = moab_core.create_vertices(_moab_coordinates(points, 100.0)).to_array()
-            moab_surface = create_surface(moab_core, moab_vertices, onp.asarray(connectivity, dtype=onp.int32))
-            dagmc_surface = dagmc_model.create_surface()
-            dagmc_model.mb.add_entities(dagmc_surface.handle, moab_surface)
-            dagmc_model.create_volume()
-            volume = dagmc_model.volumes[-1]
-            dagmc_surface.senses = [volume, None]
-            material_group = pydagmc.Group.create(dagmc_model, name="mat:" + material)
-            material_group.add_set(volume)
+            material = (
+                divertor_material
+                if divertor_material is not None
+                else next(blanket_materials)
+            )
+            named_components.append((points, connectivity, material))
+
+        dagmc_model = _create_component_dagmc_model(
+            named_components, pydagmc, core, types
+        )
+        # The component helper owns construction of the MOAB core, while the
+        # legacy coil-extension code below still needs to add entities to it.
+        moab_core = dagmc_model.mb
         if finitesize_coilset is not None:
             if coil_material_name is None or discrete_coilset is None:
                 raise ValueError("coil_material_name and discrete_coilset are required when finitesize_coilset is provided")
