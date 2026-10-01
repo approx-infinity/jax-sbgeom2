@@ -620,10 +620,6 @@ def _build_divertor_volume_surface_meshes(blanket, surface):
         np.asarray(surface.cartesian_position(2.0 + layer, jnp.asarray(tt), jnp.asarray(pp)))
         for layer in range(blanket.n_physical_layers)
     ]
-    meshes = []
-    for layer in range(blanket.n_physical_layers - 1):
-        meshes.append((*_component_shell(blanket_interfaces[layer], blanket_interfaces[layer + 1], ~occupied, True, phi_closed), None))
-
     # A divertor replaces the complete radial stack in its footprint.  Its
     # first and last boundaries must therefore be the *same sampled surfaces*
     # as the blanket's first and last boundaries.  Extruding from the inner
@@ -670,6 +666,13 @@ def _build_divertor_volume_surface_meshes(blanket, surface):
                 result = candidate
         return result
 
+    # Keep the radial locations of every divertor material boundary.  These
+    # boundaries must also subdivide the blanket cut faces: otherwise a
+    # divertor face can terminate in the middle of a blanket face, creating a
+    # non-conformal T-junction that different DAGMC ray tracers may resolve
+    # differently.
+    divertor_interfaces = []
+    divertor_specs = []
     for divertor, mask in zip(expanded, masks):
         total_thickness = float(sum(divertor.thicknesses))
         fraction = 0.0
@@ -678,17 +681,47 @@ def _build_divertor_volume_surface_meshes(blanket, surface):
             inner = divertor_interface(start_fraction)
             fraction += float(thickness) / total_thickness
             outer = divertor_interface(fraction)
-            # Preserve every blanket interface crossed by this material layer
-            # in its side faces.  These coordinates are reused verbatim by the
-            # adjacent blanket cut faces, in both angular directions.
-            start_distance = start_fraction * total_distances
-            end_distance = fraction * total_distances
-            side_surfaces = tuple(
-                blanket_interfaces[i]
-                for i in range(1, n_blanket_layers)
-                if start_distance < cumulative_distances[i] < end_distance
-            )
-            meshes.append((*_component_shell(inner, outer, mask, True, phi_closed, side_surfaces), name))
+            divertor_specs.append((name, mask, start_fraction, fraction, inner, outer))
+            if start_fraction > 1e-12:
+                divertor_interfaces.append((start_fraction, inner))
+            if fraction < 1.0 - 1e-12:
+                divertor_interfaces.append((fraction, outer))
+
+    # Remove repeated copies of the same radial boundary (all toroidal
+    # divertor replicas use the same radial interpolation) while preserving
+    # increasing radial order.
+    unique_divertor_interfaces = []
+    for fraction, interface in sorted(divertor_interfaces, key=lambda item: item[0]):
+        if not any(abs(fraction - previous_fraction) <= 1e-12
+                   for previous_fraction, _ in unique_divertor_interfaces):
+            unique_divertor_interfaces.append((fraction, interface))
+
+    meshes = []
+    for layer in range(blanket.n_physical_layers - 1):
+        lower = cumulative_distances[layer] / total_distances
+        upper = cumulative_distances[layer + 1] / total_distances
+        side_surfaces = tuple(
+            interface
+            for fraction, interface in unique_divertor_interfaces
+            if lower + 1e-12 < fraction < upper - 1e-12
+        )
+        meshes.append((*_component_shell(
+            blanket_interfaces[layer], blanket_interfaces[layer + 1],
+            ~occupied, True, phi_closed, side_surfaces,
+        ), None))
+
+    for name, mask, start_fraction, fraction, inner, outer in divertor_specs:
+        # Preserve every blanket interface crossed by this material layer
+        # in its side faces.  These coordinates are reused verbatim by the
+        # adjacent blanket cut faces, in both angular directions.
+        start_distance = start_fraction * total_distances
+        end_distance = fraction * total_distances
+        side_surfaces = tuple(
+            blanket_interfaces[i]
+            for i in range(1, n_blanket_layers)
+            if start_distance < cumulative_distances[i] < end_distance
+        )
+        meshes.append((*_component_shell(inner, outer, mask, True, phi_closed, side_surfaces), name))
     return [mesh for mesh in meshes if len(mesh[1])]
 
 def _compute_s_spacing_transformed_axis(blanket : LayeredDiscreteBlanket, s_power_sampling : int):
