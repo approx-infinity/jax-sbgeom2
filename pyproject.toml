@@ -29,7 +29,9 @@ dependencies = [
     "optax",
     "equinox",
     "numpy>=1.20.0",
-    "h5py"
+    "h5py",
+    "meshio",
+    "netCDF4"
 ]
 
 [project.optional-dependencies]

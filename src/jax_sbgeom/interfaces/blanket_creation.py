@@ -771,7 +771,234 @@ def compute_d_spacing_transformed_axis(blanket : LayeredDiscreteBlanket, d_layer
     d_spacing             = jnp.concatenate([inner_blanket_spacing, jnp.concatenate([jnp.linspace(d_layers[i], d_layers[i+1], blanket.resolution_layers[i  + 1], endpoint=False) for i in range(blanket.n_physical_layers - 1)], axis=0), jnp.array([d_layers[-1]])])
     return d_spacing
 
-def mesh_tetrahedral_blanket_transformed_axis(flux_surface : FluxSurface, blanket : LayeredDiscreteBlanket, s_power_sampling : int):
+def _tetrahedral_parameter_coordinates(s_layers, blanket, include_axis=True):
+    """Return parameter coordinates matching the structured tetrahedral mesh."""
+    from jax_sbgeom.flux_surfaces.flux_surface_meshing import _mesh_tetrahedra_points_coordinates
+
+    return _mesh_tetrahedra_points_coordinates(
+        jnp.asarray(s_layers),
+        include_axis,
+        blanket.toroidal_extent.start,
+        blanket.toroidal_extent.end,
+        bool(blanket.toroidal_extent.full_angle()),
+        blanket.n_theta,
+        blanket.n_phi,
+    )
+
+
+def _periodic_angle_mean(values):
+    """Return the circular mean of angles in radians in ``[0, 2*pi)``."""
+    values = np.asarray(values)
+    return float(np.mod(
+        np.arctan2(np.mean(np.sin(values)), np.mean(np.cos(values))),
+        2 * np.pi,
+    ))
+
+
+def _mesh_tetrahedral_divertors(
+    flux_surface,
+    blanket,
+    s_power_sampling,
+    layer_names=None,
+    divertor_layer_names=None,
+    interior_layer_name="Plasma",
+    include_plasma=True,
+    return_blocks=False,
+):
+    """Replace blanket cells in divertor footprints with tetrahedral cells.
+
+    The transformed-axis surface parameter is used for the radial locations of
+    divertor interfaces.  The DAGMC surface mesher uses the corresponding
+    physical-distance interpolation; using the transformed parameter here
+    gives the same interface ordering while retaining the fast structured
+    tetrahedral mesher.
+    """
+    expanded = _get_expanded_divertors(blanket.divertors, blanket.toroidal_extent)
+    if not expanded:
+        mesh = mesh_tetrahedral_blanket_transformed_axis(
+            flux_surface, blanket, s_power_sampling, include_divertors=False
+        )
+        return (mesh, {}) if return_blocks else mesh
+
+    if layer_names is None:
+        layer_names = tuple(
+            f"blanket_layer_{i}" for i in range(blanket.n_physical_layers - 1)
+        )
+    if len(layer_names) != blanket.n_physical_layers - 1:
+        raise ValueError(
+            "layer_names must contain one name per blanket material layer "
+            "(n_physical_layers - 1)"
+        )
+    if divertor_layer_names is None:
+        divertor_layer_names = tuple(
+            f"divertor_layer_{i}" for i in range(len(expanded[0].layer_names))
+        )
+    if len(divertor_layer_names) != len(expanded[0].layer_names):
+        raise ValueError("divertor_layer_names must contain one name per divertor layer")
+
+    blanket_s_layers = _compute_s_spacing_transformed_axis(blanket, s_power_sampling)
+    blanket_points, blanket_connectivity = _mesh_tetrahedra(
+        flux_surface,
+        blanket_s_layers,
+        True,
+        blanket.toroidal_extent.start,
+        blanket.toroidal_extent.end,
+        bool(blanket.toroidal_extent.full_angle()),
+        blanket.n_theta,
+        blanket.n_phi,
+    )
+    s_coords, theta_coords, phi_coords = _tetrahedral_parameter_coordinates(
+        blanket_s_layers, blanket
+    )
+
+    # A tetrahedron belongs to a footprint when the angular cell containing
+    # its non-axis vertices does.  Axis vertices have no meaningful poloidal
+    # angle and are excluded from this centroid calculation.
+    tet_params = []
+    for tet in np.asarray(blanket_connectivity):
+        non_axis = np.asarray(s_coords)[tet] > 0
+        indices = np.asarray(tet)[non_axis]
+        tet_params.append((
+            _periodic_angle_mean(np.asarray(theta_coords)[indices]),
+            _periodic_angle_mean(np.asarray(phi_coords)[indices]),
+        ))
+    tet_params = np.asarray(tet_params)
+    occupied = np.asarray(_get_divertor_mask(
+        jnp.asarray(tet_params[:, 0]), jnp.asarray(tet_params[:, 1]), expanded
+    ))
+    # Divertors replace the external blanket stack only.  Layer 0 is the
+    # axis/interior (plasma) region and must remain present everywhere,
+    # including underneath a divertor footprint.
+    blanket_layer_ids = np.asarray(blanket.layer_array)
+    occupied = occupied & (blanket_layer_ids > 0)
+    blanket_connectivity_np = np.asarray(blanket_connectivity)
+    kept_blanket_indices = np.flatnonzero(~occupied)
+    kept_layer_ids = blanket_layer_ids[kept_blanket_indices]
+    if not include_plasma:
+        keep_external = kept_layer_ids > 0
+        kept_blanket_indices = kept_blanket_indices[keep_external]
+        kept_layer_ids = kept_layer_ids[keep_external]
+    combined_connectivity = [blanket_connectivity_np[kept_blanket_indices]]
+    combined_points = [np.asarray(blanket_points)]
+    point_offset = len(blanket_points)
+    blocks = {
+        name: []
+        for name in tuple(layer_names) + tuple(divertor_layer_names)
+    }
+    interior_indices = np.flatnonzero(kept_layer_ids == 0)
+    if include_plasma and len(interior_indices):
+        blocks[interior_layer_name] = interior_indices.tolist()
+    for layer_index, name in enumerate(layer_names):
+        # Layer 0 is the axis/interior region.  The named blanket materials
+        # occupy the intervals represented by layer ids 1..n_physical_layers-1.
+        physical_layer_id = layer_index + 1
+        blocks[name].extend(
+            np.flatnonzero(kept_layer_ids == physical_layer_id).tolist()
+        )
+    combined_element_offset = len(kept_blanket_indices)
+
+    # Map a divertor's fractional radial thickness to the transformed-axis
+    # coordinate, accounting for the physical spacing of blanket layers.
+    # The first transformed interval is from s=2 to s=3, etc.; its first
+    # surface is the inner blanket boundary, so include that interval too.
+    interface_distances = np.asarray([
+        float(np.mean(np.asarray(jnp.linalg.norm(
+            flux_surface.cartesian_position(
+                2.0 + i, jnp.asarray([0.0]), jnp.asarray([0.0])
+            )
+            - flux_surface.cartesian_position(
+                2.0 + i + 1, jnp.asarray([0.0]), jnp.asarray([0.0])
+            ),
+            axis=-1,
+        ))))
+        for i in range(blanket.n_physical_layers)
+    ])
+    cumulative = np.concatenate(([0.0], np.cumsum(interface_distances)))
+    total = cumulative[-1]
+
+    def fraction_to_s(fraction):
+        target = float(fraction) * total
+        interval = min(np.searchsorted(cumulative, target, side="right") - 1,
+                       len(interface_distances) - 1)
+        width = max(interface_distances[interval], 1e-15)
+        return 2.0 + interval + (target - cumulative[interval]) / width
+
+    for divertor in expanded:
+        fractions = [0.0]
+        cumulative_fraction = 0.0
+        total_thickness = float(sum(divertor.thicknesses))
+        for thickness in divertor.thicknesses:
+            cumulative_fraction += float(thickness) / total_thickness
+            fractions.append(cumulative_fraction)
+        divertor_s_layers = jnp.asarray([fraction_to_s(f) for f in fractions])
+        points, connectivity = _mesh_tetrahedra(
+            flux_surface,
+            divertor_s_layers,
+            False,
+            blanket.toroidal_extent.start,
+            blanket.toroidal_extent.end,
+            bool(blanket.toroidal_extent.full_angle()),
+            blanket.n_theta,
+            blanket.n_phi,
+        )
+        _, theta, phi = _tetrahedral_parameter_coordinates(
+            divertor_s_layers, blanket, include_axis=False
+        )
+        connectivity_np = np.asarray(connectivity)
+        tet_theta = np.asarray([
+            _periodic_angle_mean(np.asarray(theta)[tet])
+            for tet in connectivity_np
+        ])
+        tet_phi = np.asarray([
+            _periodic_angle_mean(np.asarray(phi)[tet])
+            for tet in connectivity_np
+        ])
+        mask = np.asarray(_get_divertor_mask(
+            jnp.asarray(tet_theta), jnp.asarray(tet_phi), (divertor,)
+        ))
+        selected_indices = np.flatnonzero(mask)
+        combined_points.append(np.asarray(points))
+        combined_connectivity.append(connectivity_np[selected_indices] + point_offset)
+        elements_per_layer = 6 * blanket.n_theta * (
+            blanket.n_phi if blanket.toroidal_extent.full_angle() else blanket.n_phi - 1
+        )
+        for layer_index, name in enumerate(divertor_layer_names):
+            layer_start = layer_index * elements_per_layer
+            layer_end = (layer_index + 1) * elements_per_layer
+            selected_layer_indices = np.flatnonzero(
+                (selected_indices >= layer_start)
+                & (selected_indices < layer_end)
+            )
+            blocks[name].extend(
+                (combined_element_offset + selected_layer_indices).tolist()
+            )
+        combined_element_offset += len(selected_indices)
+        point_offset += len(points)
+
+    mesh = (
+        jnp.asarray(np.concatenate(combined_points, axis=0)),
+        jnp.asarray(np.concatenate(combined_connectivity, axis=0), dtype=jnp.int32),
+    )
+    return (mesh, blocks) if return_blocks else mesh
+
+
+def mesh_tetrahedral_blanket_transformed_axis(
+    flux_surface : FluxSurface,
+    blanket : LayeredDiscreteBlanket,
+    s_power_sampling : int,
+    include_divertors: bool = False,
+    layer_names=None,
+    divertor_layer_names=None,
+    interior_layer_name="Plasma",
+    include_plasma: bool = True,
+    include_coils: bool = False,
+    coilset=None,
+    discrete_coilset=None,
+    coil_n_longitudinal: int = None,
+    coil_n_grid: int = 4,
+    coil_block_name: str = "Coil",
+    return_blocks: bool = False,
+):
     '''
     Create a blanket mesh using structured tetrahedral meshing. It assumes that the flux surface is already transformed such that s = 1.0 corresponds to the innermost layer of the blanket, s = 2.0 to the first external layer, etc.
     The axis is included.
@@ -787,6 +1014,34 @@ def mesh_tetrahedral_blanket_transformed_axis(flux_surface : FluxSurface, blanke
     s_power_sampling : int
         The power to which the radial coordinate s is raised when sampling.
         Higher values lead to more points near the inner layers.
+    include_divertors : bool, optional
+        If true and ``blanket.divertors`` is non-empty, replace tetrahedra in
+        the divertor footprints with tetrahedra spanning the divertor layers.
+        The default preserves the historical blanket-only mesh.
+    layer_names : sequence of str, optional
+        Names for the blanket physical layers when ``return_blocks`` is true.
+    divertor_layer_names : sequence of str, optional
+        Names for the divertor layers when ``return_blocks`` is true.
+    interior_layer_name : str, optional
+        Name for the axis/interior region represented by the first radial
+        resolution entry.  Defaults to ``"Plasma"``.
+    include_plasma : bool, optional
+        Include the axis/interior plasma tetrahedra.  Defaults to ``True``.
+    include_coils : bool, optional
+        Include volumetric tetrahedral coil meshes.  Defaults to ``False``.
+    coilset : FiniteSizeCoilSet, optional
+        Finite-size coilset used when ``include_coils=True``.
+    discrete_coilset : DiscreteFiniteSizeCoilSet, optional
+        Coil mesh parameters, including coil widths.
+    coil_n_longitudinal : int, optional
+        Number of samples along each coil. Defaults to
+        ``discrete_coilset.n_points_per_coil``.
+    coil_n_grid : int, optional
+        Number of grid points across each coil cross-section. Defaults to 4.
+    coil_block_name : str, optional
+        Exodus/MOAB block name for coil tetrahedra. Defaults to ``"Coil"``.
+    return_blocks : bool, optional
+        Return ``(mesh, blocks)`` instead of ``mesh``.
     Returns
     -------
     nodes : jax.numpy.ndarray
@@ -795,5 +1050,107 @@ def mesh_tetrahedral_blanket_transformed_axis(flux_surface : FluxSurface, blanke
         The connectivity of the tetrahedral mesh.
     '''
 
-    s_layers = _compute_s_spacing_transformed_axis(blanket, s_power_sampling)
-    return _mesh_tetrahedra(flux_surface, s_layers, True, blanket.toroidal_extent.start, blanket.toroidal_extent.end, bool(blanket.toroidal_extent.full_angle()), blanket.n_theta, blanket.n_phi)
+    if include_coils and (coilset is None or discrete_coilset is None):
+        raise ValueError(
+            "coilset and discrete_coilset are required when include_coils=True"
+        )
+    if include_coils and not return_blocks:
+        raise ValueError("return_blocks=True is required when include_coils=True")
+
+    if include_divertors and blanket.divertors:
+        result = _mesh_tetrahedral_divertors(
+            flux_surface,
+            blanket,
+            s_power_sampling,
+            layer_names,
+            divertor_layer_names,
+            interior_layer_name,
+            include_plasma,
+            True if include_coils else return_blocks,
+        )
+    else:
+        s_layers = _compute_s_spacing_transformed_axis(blanket, s_power_sampling)
+        mesh = _mesh_tetrahedra(
+            flux_surface,
+            s_layers,
+            True,
+            blanket.toroidal_extent.start,
+            blanket.toroidal_extent.end,
+            bool(blanket.toroidal_extent.full_angle()),
+            blanket.n_theta,
+            blanket.n_phi,
+        )
+        if include_plasma:
+            if return_blocks:
+                layer_ids = np.asarray(blanket.layer_array)
+                blocks = {}
+                if np.any(layer_ids == 0):
+                    blocks[interior_layer_name] = np.flatnonzero(
+                        layer_ids == 0
+                    ).tolist()
+                for layer_index, name in enumerate(layer_names or ()):
+                    blocks[name] = np.flatnonzero(
+                        layer_ids == layer_index + 1
+                    ).tolist()
+                result = (mesh, blocks)
+            else:
+                result = mesh
+        else:
+            layer_ids = np.asarray(blanket.layer_array)
+            keep = layer_ids > 0
+            filtered_mesh = (mesh[0], mesh[1][keep])
+            if return_blocks:
+                filtered_ids = layer_ids[keep]
+                blocks = {
+                    name: np.flatnonzero(filtered_ids == layer_index + 1).tolist()
+                    for layer_index, name in enumerate(layer_names or ())
+                }
+                result = (filtered_mesh, blocks)
+            else:
+                result = filtered_mesh
+
+    if include_coils:
+        from jax_sbgeom.coils import mesh_coilset_volumetric_tetrahedral
+        from jax_sbgeom.coils.coilset import filter_coilset_phi
+
+        mesh_coilset = coilset
+        if not blanket.toroidal_extent.full_angle():
+            mesh_coilset = filter_coilset_phi(
+                coilset,
+                blanket.toroidal_extent.start,
+                blanket.toroidal_extent.end,
+            )
+        if mesh_coilset.n_coils == 0:
+            raise ValueError(
+                "No coil centres lie inside blanket.toroidal_extent; "
+                "check the coilset and toroidal extent."
+            )
+
+        coil_n_longitudinal = (
+            discrete_coilset.n_points_per_coil
+            if coil_n_longitudinal is None
+            else coil_n_longitudinal
+        )
+        coil_vertices, coil_connectivity = mesh_coilset_volumetric_tetrahedral(
+            mesh_coilset,
+            coil_n_longitudinal,
+            coil_n_grid,
+            discrete_coilset.width_R,
+            discrete_coilset.width_phi,
+        )
+        blanket_mesh, blocks = result
+        vertex_offset = len(blanket_mesh[0])
+        element_offset = len(blanket_mesh[1])
+        combined_mesh = (
+            jnp.concatenate((blanket_mesh[0], coil_vertices), axis=0),
+            jnp.concatenate(
+                (blanket_mesh[1], coil_connectivity + vertex_offset), axis=0
+            ),
+        )
+        blocks = dict(blocks)
+        blocks[coil_block_name] = list(
+            range(element_offset, element_offset + len(coil_connectivity))
+        )
+        return combined_mesh, blocks
+
+    return result
