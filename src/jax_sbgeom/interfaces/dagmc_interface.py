@@ -336,7 +336,13 @@ def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_su
     return dagmc_model
 
 
-def tetrahedral_mesh_to_moab_mesh(vertices : jnp.ndarray, connectivity : jnp.ndarray, conversion_factor : float  = 100.0):
+def tetrahedral_mesh_to_moab_mesh(
+    vertices: jnp.ndarray,
+    connectivity: jnp.ndarray,
+    conversion_factor: float = 100.0,
+    meshset_name: str = "tetrahedral_mesh",
+    blocks: dict = None,
+):
     '''
     Convert a tetrahedral mesh to a MOAB mesh.
 
@@ -352,6 +358,12 @@ def tetrahedral_mesh_to_moab_mesh(vertices : jnp.ndarray, connectivity : jnp.nda
         Connectivity of the tetrahedral mesh.
     conversion_factor : float 
         Conversion factor (scaling from m->cm ), default 100
+    meshset_name : str, optional
+        Name stored on the MOAB meshset.  This becomes the default Exodus
+        element-block name when the H5M file is converted.
+    blocks : dict, optional
+        Mapping of block names to zero-based tetrahedron indices.  When
+        provided, one named MOAB meshset is created for each block.
     Returns
     -------
     moab_core : pymoab.core.Core
@@ -370,11 +382,265 @@ def tetrahedral_mesh_to_moab_mesh(vertices : jnp.ndarray, connectivity : jnp.nda
     
             
     moab_vertices = moab_core.create_vertices(_moab_coordinates(vertices, conversion_factor)).to_array()
-    mesh_set      = moab_core.create_meshset()
-    moab_core.add_entity(mesh_set, moab_vertices)
     connectivity  = onp.array(connectivity)    
 
     connectivity_moab = moab_vertices[connectivity]
     tets_i            = moab_core.create_elements(types.MBTET, connectivity_moab)        
-    moab_core.add_entities(mesh_set, tets_i)    
+    name_tag = moab_core.tag_get_handle(
+        "NAME",
+        32,
+        types.MB_TYPE_OPAQUE,
+        types.MB_TAG_SPARSE | types.MB_TAG_CREAT,
+    )
+
+    if blocks is None:
+        blocks = {meshset_name or "tetrahedral_mesh": onp.arange(len(tets_i))}
+    covered = set()
+    for block_name, indices in blocks.items():
+        indices = onp.asarray(list(indices), dtype=onp.int64)
+        if onp.any(indices < 0) or onp.any(indices >= len(tets_i)):
+            raise IndexError(f"Element index outside tetrahedral range in block {block_name!r}")
+        if covered.intersection(indices.tolist()):
+            raise ValueError("MOAB element blocks overlap")
+        covered.update(indices.tolist())
+        mesh_set = moab_core.create_meshset()
+        moab_core.add_entity(mesh_set, moab_vertices)
+        # PyMOAB ranges do not support NumPy fancy indexing.  Add the
+        # selected handles individually while preserving the mesh order used
+        # by the block-index mapping.
+        for index in indices:
+            moab_core.add_entity(mesh_set, tets_i[int(index)])
+        moab_core.tag_set_data(name_tag, mesh_set, str(block_name))
+    if len(covered) != len(tets_i):
+        raise ValueError("MOAB element blocks do not cover every tetrahedron")
     return moab_core
+
+
+def tetrahedral_h5m_to_exodus(
+    h5m_filename: str,
+    exodus_filename: str,
+    blocks: dict = None,
+    coordinate_scale: float = 0.01,
+):
+    """Convert a tetrahedral H5M file to Exodus with named element blocks.
+
+    Parameters
+    ----------
+    h5m_filename : str
+        Input MOAB H5M file.
+    exodus_filename : str
+        Output Exodus/Genesis file (normally ``.e`` or ``.exo``).
+    blocks : dict, optional
+        Mapping ``{block_name: element_indices}``.  Indices refer to the
+        tetrahedra in MOAB order.  If omitted, named MOAB meshsets are used;
+        if no named meshsets exist, all tetrahedra are written as one block
+        named ``"tetrahedral_mesh"``.
+    coordinate_scale : float, optional
+        Scale H5M coordinates before writing Exodus.  The standard MOAB
+        exporter stores metres as centimetres, so the default converts back
+        to metres.
+
+    Notes
+    -----
+    Exodus element-block names are written explicitly as ``eb_names``.  The
+    H5M produced by :func:`tetrahedral_mesh_to_moab_mesh` contains one named
+    block by default.  Separate blanket/divertor material blocks require an
+    explicit ``blocks`` mapping because the tetrahedral mesh itself does not
+    carry material information.
+    """
+    try:
+        import meshio
+        import netCDF4
+    except ImportError as exc:
+        raise ImportError(
+            "meshio and netCDF4 are required for H5M to Exodus conversion"
+        ) from exc
+    try:
+        from pymoab import core, types
+    except ImportError as exc:
+        raise ImportError("PyMOAB is required to read an H5M mesh") from exc
+
+    moab = core.Core()
+    moab.load_file(str(h5m_filename))
+    root = moab.get_root_set()
+    vertex_handles = moab.get_entities_by_type(root, types.MBVERTEX)
+    tet_handles = moab.get_entities_by_type(root, types.MBTET)
+    if len(tet_handles) == 0:
+        raise ValueError(f"No tetrahedral elements found in {h5m_filename!r}")
+
+    vertex_handles = onp.asarray(vertex_handles, dtype=onp.uint64)
+    tet_handles = onp.asarray(tet_handles, dtype=onp.uint64)
+    vertex_index = {int(handle): index for index, handle in enumerate(vertex_handles)}
+    points = onp.asarray(moab.get_coords(vertex_handles), dtype=onp.float64).reshape(-1, 3)
+    points *= coordinate_scale
+    all_connectivity = onp.asarray([
+        [vertex_index[int(vertex)] for vertex in moab.get_connectivity(tet)]
+        for tet in tet_handles
+    ], dtype=onp.int32)
+
+    if blocks is None:
+        blocks = {}
+        try:
+            name_tag = moab.tag_get_handle("NAME")
+        except Exception:
+            name_tag = None
+        if name_tag is not None:
+            meshsets = moab.get_entities_by_type(root, types.MBENTITYSET)
+            for meshset in meshsets:
+                try:
+                    raw_name = moab.tag_get_data(name_tag, meshset)[0]
+                    name = raw_name.decode().rstrip("\x00") if isinstance(raw_name, bytes) else str(raw_name)
+                    meshset_tets = moab.get_entities_by_type(meshset, types.MBTET)
+                    indices = [int(onp.where(tet_handles == tet)[0][0]) for tet in meshset_tets]
+                    if name and indices:
+                        blocks[name] = indices
+                except Exception:
+                    continue
+        if not blocks:
+            blocks = {"tetrahedral_mesh": onp.arange(len(tet_handles))}
+
+    cell_blocks = []
+    block_names = []
+    covered = set()
+    for name, indices in blocks.items():
+        indices = onp.asarray(list(indices), dtype=onp.int64)
+        if onp.any(indices < 0) or onp.any(indices >= len(all_connectivity)):
+            raise IndexError(f"Element index outside H5M tetrahedral range in block {name!r}")
+        if covered.intersection(indices.tolist()):
+            raise ValueError("Exodus element blocks overlap")
+        covered.update(indices.tolist())
+        cell_blocks.append(("tetra", all_connectivity[indices]))
+        block_names.append(str(name))
+
+    if len(covered) != len(all_connectivity):
+        missing = sorted(set(range(len(all_connectivity))) - covered)
+        cell_blocks.append(("tetra", all_connectivity[missing]))
+        block_names.append("unassigned")
+
+    meshio.write_points_cells(str(exodus_filename), points, cell_blocks)
+
+    # meshio writes one Exodus element block per cell block but does not
+    # currently expose eb_names through its public Mesh API.  Add the Exodus
+    # standard names after the file has been created.
+    with netCDF4.Dataset(str(exodus_filename), "a") as exodus:
+        names = exodus.variables.get("eb_names")
+        if names is None:
+            names = exodus.createVariable(
+                "eb_names", "S1", ("num_el_blk", "len_string")
+            )
+        names.set_auto_mask(False)
+        for block_index, name in enumerate(block_names):
+            for character_index, character in enumerate(name[:32]):
+                names[block_index, character_index] = character.encode()
+
+    return exodus_filename
+
+
+def tetrahedral_mesh_to_exodus(
+    vertices: jnp.ndarray,
+    connectivity: jnp.ndarray,
+    blocks: dict,
+    exodus_filename: str,
+    conversion_factor: float = 1.0,
+):
+    """Write a named tetrahedral mesh directly to an Exodus file.
+
+    This avoids the intermediate H5M and MOAB stages.  ``blocks`` must map
+    Exodus element-block names to zero-based indices into ``connectivity``.
+    Every tetrahedron must occur in exactly one block.
+
+    Parameters
+    ----------
+    vertices : jnp.ndarray
+        Vertex coordinates.
+    connectivity : jnp.ndarray
+        Zero-based tetrahedral connectivity with shape ``(n, 4)``.
+    blocks : dict
+        Mapping ``{block_name: element_indices}``.
+    exodus_filename : str
+        Output Exodus/Genesis filename.
+    conversion_factor : float, optional
+        Coordinate scale applied before writing.  Use ``1.0`` when the input
+        coordinates are already in the desired Exodus units.
+    """
+    try:
+        import netCDF4
+    except ImportError as exc:
+        raise ImportError("netCDF4 is required for direct Exodus writing") from exc
+
+    points = onp.asarray(vertices, dtype=onp.float64) * conversion_factor
+    cells = onp.asarray(connectivity, dtype=onp.int64)
+    if cells.ndim != 2 or cells.shape[1] != 4:
+        raise ValueError("connectivity must have shape (n_tetrahedra, 4)")
+    if len(points.shape) != 2 or points.shape[1] != 3:
+        raise ValueError("vertices must have shape (n_vertices, 3)")
+    if onp.any(cells < 0) or onp.any(cells >= len(points)):
+        raise IndexError("tetrahedral connectivity references an invalid vertex")
+    if not blocks:
+        raise ValueError("blocks must contain at least one named element block")
+
+    block_cells = []
+    block_names = []
+    covered = set()
+    for block_name, indices in blocks.items():
+        indices = onp.asarray(list(indices), dtype=onp.int64)
+        if onp.any(indices < 0) or onp.any(indices >= len(cells)):
+            raise IndexError(f"Element index outside tetrahedral range in block {block_name!r}")
+        if covered.intersection(indices.tolist()):
+            raise ValueError("Exodus element blocks overlap")
+        covered.update(indices.tolist())
+        block_cells.append(cells[indices] + 1)  # Exodus uses one-based nodes.
+        block_names.append(str(block_name))
+    if len(covered) != len(cells):
+        raise ValueError("Exodus element blocks do not cover every tetrahedron")
+
+    with netCDF4.Dataset(str(exodus_filename), "w") as exodus:
+        exodus.title = "Tetrahedral mesh generated by jax-sbgeom"
+        exodus.version = onp.float32(5.1)
+        exodus.api_version = onp.float32(5.1)
+        exodus.floating_point_word_size = 8
+        exodus.createDimension("num_nodes", len(points))
+        exodus.createDimension("num_dim", 3)
+        exodus.createDimension("num_elem", len(cells))
+        exodus.createDimension("num_el_blk", len(block_cells))
+        exodus.createDimension("len_string", 33)
+        exodus.createDimension("time_step", None)
+
+        time = exodus.createVariable("time_whole", "f4", ("time_step",))
+        time[:] = [0.0]
+
+        coordinate_names = exodus.createVariable(
+            "coor_names", "S1", ("num_dim", "len_string")
+        )
+        for axis, name in enumerate(("X", "Y", "Z")):
+            coordinate_names[axis, 0] = name.encode()
+        coordinates = exodus.createVariable(
+            "coord", "f8", ("num_dim", "num_nodes")
+        )
+        coordinates[:] = points.T
+
+        properties = exodus.createVariable("eb_prop1", "i4", ("num_el_blk",))
+        element_names = exodus.createVariable(
+            "eb_names", "S1", ("num_el_blk", "len_string")
+        )
+        element_names.set_auto_mask(False)
+        for block_index, (name, block) in enumerate(zip(block_names, block_cells)):
+            properties[block_index] = block_index + 1
+            for character_index, character in enumerate(name[:32]):
+                element_names[block_index, character_index] = character.encode()
+            exodus.createDimension(
+                f"num_el_in_blk{block_index + 1}", len(block)
+            )
+            exodus.createDimension(f"num_nod_per_el{block_index + 1}", 4)
+            connectivity_variable = exodus.createVariable(
+                f"connect{block_index + 1}",
+                "i8",
+                (
+                    f"num_el_in_blk{block_index + 1}",
+                    f"num_nod_per_el{block_index + 1}",
+                ),
+            )
+            connectivity_variable.elem_type = "TETRA"
+            connectivity_variable[:] = block
+
+    return exodus_filename
