@@ -3,7 +3,11 @@ import jax.numpy as jnp
 import numpy as np
 from dataclasses import dataclass
 from jax_sbgeom.flux_surfaces import ToroidalExtent, mesh_tetrahedra, FluxSurface, FluxSurfaceFourierExtended, ParametrisedSurface
-from jax_sbgeom.flux_surfaces.flux_surface_meshing import _mesh_tetrahedra, mesh_watertight_layers
+from jax_sbgeom.flux_surfaces.flux_surface_meshing import (
+    _mesh_tetrahedra,
+    _mesh_tetrahedra_connectivity,
+    mesh_watertight_layers,
+)
 
 from functools import cached_property
 
@@ -795,6 +799,88 @@ def _periodic_angle_mean(values):
     ))
 
 
+def _divertor_angular_grids(blanket, divertors):
+    """Return the angular grids shared by DAGMC and tetrahedral meshes."""
+    theta_edges = [d.poloidal_start for d in divertors]
+    theta_edges += [d.poloidal_start + d.poloidal_extent for d in divertors]
+    theta = _angular_grid(0.0, 2 * np.pi, blanket.n_theta, theta_edges, closed=True)
+    phi_edges = [d.toroidal_start for d in divertors]
+    phi_edges += [d.toroidal_start + _divertor_toroidal_width(d) for d in divertors]
+    phi = _angular_grid(
+        float(blanket.toroidal_extent.start),
+        float(blanket.toroidal_extent.end),
+        blanket.n_phi,
+        phi_edges,
+        closed=bool(blanket.toroidal_extent.full_angle()),
+    )
+    return theta, phi
+
+
+def _mesh_tetrahedra_angular_grid(flux_surface, s_layers, include_axis,
+                                  full_angle, theta, phi):
+    """Create structured tetrahedra on explicit, possibly nonuniform grids."""
+    theta = jnp.asarray(theta)
+    phi = jnp.asarray(phi)
+    connectivity = _mesh_tetrahedra_connectivity(
+        len(s_layers), include_axis, full_angle, len(theta), len(phi)
+    )
+    if include_axis:
+        s_mesh, theta_mesh, phi_mesh = jnp.meshgrid(
+            jnp.asarray(s_layers)[1:], theta, phi, indexing="ij"
+        )
+        axis = jnp.zeros(len(phi))
+        coordinates = (
+            jnp.concatenate((axis, s_mesh.ravel())),
+            jnp.concatenate((axis, theta_mesh.ravel())),
+            jnp.concatenate((phi, phi_mesh.ravel())),
+        )
+    else:
+        s_mesh, theta_mesh, phi_mesh = jnp.meshgrid(
+            jnp.asarray(s_layers), theta, phi, indexing="ij"
+        )
+        coordinates = (s_mesh.ravel(), theta_mesh.ravel(), phi_mesh.ravel())
+    return flux_surface.cartesian_position(*coordinates), connectivity
+
+
+def _tetrahedral_angular_cell_mask(blanket, divertors, theta=None, phi=None):
+    """Return the divertor mask on structured angular cells.
+
+    The tetrahedral connectivity splits every angular/radial hexahedron into
+    six tetrahedra.  Masking those tetrahedra independently makes a slanted
+    footprint cut through a single hexahedron, leaving a non-conformal mix of
+    blanket and divertor tetrahedra.  Classify the parent angular cell once so
+    all six tetrahedra receive the same material.
+    """
+    if theta is None or phi is None:
+        theta, phi = _divertor_angular_grids(blanket, divertors)
+    theta = np.asarray(theta)
+    phi = np.asarray(phi)
+    theta_centres = 0.5 * (theta + np.roll(theta, -1))
+    theta_centres[-1] = 0.5 * (theta[-1] + theta[0] + 2 * np.pi)
+    if blanket.toroidal_extent.full_angle():
+        phi_centres = 0.5 * (phi + np.roll(phi, -1))
+        phi_centres[-1] = 0.5 * (phi[-1] + phi[0] + 2 * np.pi)
+        n_phi_cells = len(phi)
+    else:
+        phi_centres = 0.5 * (phi[:-1] + phi[1:])
+        n_phi_cells = len(phi) - 1
+    n_theta_cells = len(theta)
+
+    theta_grid, phi_grid = np.meshgrid(theta_centres, phi_centres, indexing="ij")
+    cell_mask = np.asarray(_get_divertor_mask(
+        jnp.asarray(theta_grid.ravel()),
+        jnp.asarray(phi_grid.ravel()),
+        divertors,
+    )).reshape(n_theta_cells, n_phi_cells)
+
+    # Connectivity is ordered [radial layer, phi cell, theta cell, tetra].
+    # Transpose to [phi cell, theta cell] before flattening to match it.
+    cell_mask = cell_mask.T
+    return np.broadcast_to(
+        cell_mask[..., None], (n_phi_cells, n_theta_cells, 6)
+    ).reshape(-1)
+
+
 def _mesh_tetrahedral_divertors(
     flux_surface,
     blanket,
@@ -820,6 +906,12 @@ def _mesh_tetrahedral_divertors(
         )
         return (mesh, {}) if return_blocks else mesh
 
+    # Keep the tetrahedral angular cells identical to the angular cells used
+    # by _build_divertor_volume_surface_meshes.  In particular, this inserts
+    # every divertor cut into the FE mesh instead of classifying a cell that
+    # straddles a DAGMC material boundary by its centre.
+    theta_grid, phi_grid = _divertor_angular_grids(blanket, expanded)
+
     if layer_names is None:
         layer_names = tuple(
             f"blanket_layer_{i}" for i in range(blanket.n_physical_layers - 1)
@@ -837,39 +929,43 @@ def _mesh_tetrahedral_divertors(
         raise ValueError("divertor_layer_names must contain one name per divertor layer")
 
     blanket_s_layers = _compute_s_spacing_transformed_axis(blanket, s_power_sampling)
-    blanket_points, blanket_connectivity = _mesh_tetrahedra(
-        flux_surface,
-        blanket_s_layers,
-        True,
-        blanket.toroidal_extent.start,
-        blanket.toroidal_extent.end,
-        bool(blanket.toroidal_extent.full_angle()),
-        blanket.n_theta,
-        blanket.n_phi,
+    blanket_points, blanket_connectivity = _mesh_tetrahedra_angular_grid(
+        flux_surface, blanket_s_layers, True,
+        bool(blanket.toroidal_extent.full_angle()), theta_grid, phi_grid,
     )
-    s_coords, theta_coords, phi_coords = _tetrahedral_parameter_coordinates(
-        blanket_s_layers, blanket
-    )
-
-    # A tetrahedron belongs to a footprint when the angular cell containing
-    # its non-axis vertices does.  Axis vertices have no meaningful poloidal
-    # angle and are excluded from this centroid calculation.
-    tet_params = []
-    for tet in np.asarray(blanket_connectivity):
-        non_axis = np.asarray(s_coords)[tet] > 0
-        indices = np.asarray(tet)[non_axis]
-        tet_params.append((
-            _periodic_angle_mean(np.asarray(theta_coords)[indices]),
-            _periodic_angle_mean(np.asarray(phi_coords)[indices]),
-        ))
-    tet_params = np.asarray(tet_params)
-    occupied = np.asarray(_get_divertor_mask(
-        jnp.asarray(tet_params[:, 0]), jnp.asarray(tet_params[:, 1]), expanded
+    # Classify angular cells, rather than individual tetrahedra.  This keeps
+    # all six tetrahedra generated from one structured cell together.
+    n_phi_cells = len(phi_grid) if blanket.toroidal_extent.full_angle() else len(phi_grid) - 1
+    n_angular_cells = len(theta_grid) * n_phi_cells
+    n_axis_tets = 3 * n_angular_cells
+    n_external_layers = (len(np.asarray(blanket_connectivity)) - n_axis_tets) // (6 * n_angular_cells)
+    occupied = np.concatenate((
+        np.zeros(n_axis_tets, dtype=bool),
+        np.tile(
+            _tetrahedral_angular_cell_mask(
+                blanket, expanded, theta_grid, phi_grid
+            ),
+            n_external_layers,
+        ),
     ))
     # Divertors replace the external blanket stack only.  Layer 0 is the
     # axis/interior (plasma) region and must remain present everywhere,
     # including underneath a divertor footprint.
-    blanket_layer_ids = np.asarray(blanket.layer_array)
+    # ``blanket.layer_array`` is cached with the blanket's original uniform
+    # angular resolution.  The conformal divertor grid has extra theta/phi
+    # points, so construct the same radial labels for the expanded number of
+    # angular cells instead of broadcasting the old array.
+    radial_layer_ids = np.repeat(
+        np.arange(blanket.n_physical_layers),
+        np.asarray(blanket.resolution_layers),
+    )
+    layer_block_sizes = np.full(len(radial_layer_ids), 6 * n_angular_cells)
+    layer_block_sizes[0] = 3 * n_angular_cells
+    blanket_layer_ids = np.repeat(radial_layer_ids, layer_block_sizes)
+    if len(blanket_layer_ids) != len(blanket_connectivity):
+        raise RuntimeError(
+            "expanded angular grid produced inconsistent radial layer labels"
+        )
     occupied = occupied & (blanket_layer_ids > 0)
     blanket_connectivity_np = np.asarray(blanket_connectivity)
     kept_blanket_indices = np.flatnonzero(~occupied)
@@ -931,36 +1027,22 @@ def _mesh_tetrahedral_divertors(
             cumulative_fraction += float(thickness) / total_thickness
             fractions.append(cumulative_fraction)
         divertor_s_layers = jnp.asarray([fraction_to_s(f) for f in fractions])
-        points, connectivity = _mesh_tetrahedra(
-            flux_surface,
-            divertor_s_layers,
-            False,
-            blanket.toroidal_extent.start,
-            blanket.toroidal_extent.end,
-            bool(blanket.toroidal_extent.full_angle()),
-            blanket.n_theta,
-            blanket.n_phi,
-        )
-        _, theta, phi = _tetrahedral_parameter_coordinates(
-            divertor_s_layers, blanket, include_axis=False
+        points, connectivity = _mesh_tetrahedra_angular_grid(
+            flux_surface, divertor_s_layers, False,
+            bool(blanket.toroidal_extent.full_angle()), theta_grid, phi_grid,
         )
         connectivity_np = np.asarray(connectivity)
-        tet_theta = np.asarray([
-            _periodic_angle_mean(np.asarray(theta)[tet])
-            for tet in connectivity_np
-        ])
-        tet_phi = np.asarray([
-            _periodic_angle_mean(np.asarray(phi)[tet])
-            for tet in connectivity_np
-        ])
-        mask = np.asarray(_get_divertor_mask(
-            jnp.asarray(tet_theta), jnp.asarray(tet_phi), (divertor,)
-        ))
+        mask = np.tile(
+            _tetrahedral_angular_cell_mask(
+                blanket, (divertor,), theta_grid, phi_grid
+            ),
+            len(divertor_s_layers) - 1,
+        )
         selected_indices = np.flatnonzero(mask)
         combined_points.append(np.asarray(points))
         combined_connectivity.append(connectivity_np[selected_indices] + point_offset)
-        elements_per_layer = 6 * blanket.n_theta * (
-            blanket.n_phi if blanket.toroidal_extent.full_angle() else blanket.n_phi - 1
+        elements_per_layer = 6 * len(theta_grid) * (
+            len(phi_grid) if blanket.toroidal_extent.full_angle() else len(phi_grid) - 1
         )
         for layer_index, name in enumerate(divertor_layer_names):
             layer_start = layer_index * elements_per_layer

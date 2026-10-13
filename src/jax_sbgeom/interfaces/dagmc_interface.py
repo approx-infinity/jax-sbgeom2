@@ -17,6 +17,51 @@ def _moab_coordinates(vertices, conversion_factor=1.0):
     return onp.ascontiguousarray(onp.asarray(vertices, dtype=onp.float64) * conversion_factor)
 
 
+def _orient_and_validate_tetrahedra(vertices, connectivity, min_quality=1.0e-12):
+    """Return positively oriented tetrahedra and reject nearly flat cells.
+
+    Exodus/libMesh use the signed tetrahedral Jacobian, while several mesh
+    utilities only use its absolute value.  Normalize the ordering at the
+    export boundary so all downstream consumers see the same orientation.
+    The quality check prevents an inverted-cell fix from hiding degenerate
+    elements: ``abs(det(J)) / longest_edge**3`` is dimensionless and invariant
+    under uniform coordinate scaling.
+    """
+    points = onp.asarray(vertices, dtype=onp.float64)
+    cells = onp.asarray(connectivity, dtype=onp.int64).copy()
+    if points.ndim != 2 or points.shape[1] != 3:
+        raise ValueError("vertices must have shape (n_vertices, 3)")
+    if cells.ndim != 2 or cells.shape[1] != 4:
+        raise ValueError("connectivity must have shape (n_tetrahedra, 4)")
+    if onp.any(cells < 0) or onp.any(cells >= len(points)):
+        raise IndexError("tetrahedral connectivity references an invalid vertex")
+
+    a, b, c, d = (points[cells[:, i]] for i in range(4))
+    signed_jacobian6 = onp.einsum("ij,ij->i", b - a, onp.cross(c - a, d - a))
+    inverted = signed_jacobian6 < 0.0
+    cells[inverted, 2], cells[inverted, 3] = (
+        cells[inverted, 3].copy(), cells[inverted, 2].copy()
+    )
+
+    edge_lengths = onp.linalg.norm(onp.stack((b - a, c - a, d - a), axis=1), axis=2)
+    longest_edge = onp.maximum(edge_lengths.max(axis=1), onp.finfo(onp.float64).tiny)
+    quality = onp.abs(signed_jacobian6) / longest_edge**3
+    bad = ~onp.isfinite(quality) | (quality <= min_quality)
+    if onp.any(bad):
+        bad_ids = onp.flatnonzero(bad)[:10].tolist()
+        raise ValueError(
+            f"Tetrahedral mesh contains {int(onp.count_nonzero(bad))} "
+            f"degenerate/poor-quality elements; first element ids: {bad_ids}; "
+            f"minimum quality={quality[bad].min():.3e}"
+        )
+
+    # Verify the ordering after swaps, using the exact coordinates being written.
+    a, b, c, d = (points[cells[:, i]] for i in range(4))
+    if onp.any(onp.einsum("ij,ij->i", b - a, onp.cross(c - a, d - a)) <= 0.0):
+        raise ValueError("Tetrahedral orientation repair failed")
+    return points, cells
+
+
 def _canonical_vertex(vertex):
     """Return a stable key for a MOAB vertex coordinate."""
     # Coordinates entering this function have already been converted to the
@@ -336,6 +381,150 @@ def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_su
     return dagmc_model
 
 
+def _surface_is_constant_phi(dagmc_model, surface, tolerance=1.0e-10):
+    """Return whether a surface lies on a constant-toroidal-angle cut.
+
+    Open toroidal meshes have two planar end caps for every material region.
+    Looking at the vertex coordinates keeps this independent of surface ids,
+    which is important for models assembled from divertor components.
+    """
+    # DAGMC surfaces are MOAB entity sets, so first retrieve their triangle
+    # entities.  Asking MOAB for vertex adjacencies directly from the entity
+    # set raises MB_TYPE_OUT_OF_RANGE in several PyMOAB versions.
+    triangles = dagmc_model.mb.get_entities_by_handle(surface.handle)
+    vertices = dagmc_model.mb.get_adjacencies(triangles, 0).to_array()
+    if len(vertices) < 3:
+        return False
+    coordinates = onp.asarray(dagmc_model.mb.get_coords(vertices), dtype=onp.float64).reshape(-1, 3)
+    phi = onp.unwrap(onp.arctan2(coordinates[:, 1], coordinates[:, 0]))
+    return float(onp.ptp(phi)) <= tolerance
+
+
+def add_reflective_boundary(dagmc_model, tolerance: float = 1.0e-10):
+    """Tag constant-phi cut surfaces as DAGMC reflecting boundaries.
+
+    The DAGMC/OpenMC convention is a ``boundary:reflecting`` property group
+    containing the surface entities.  A full torus has no constant-phi cut
+    surfaces, so this is a no-op for closed toroidal models.
+
+    Returns
+    -------
+    list
+        The surfaces that were tagged.
+    """
+    try:
+        import pydagmc
+    except ImportError as e:
+        raise ImportError(
+            str(e) + "\n\nPyDAGMC is required to add a reflective DAGMC boundary."
+        )
+
+    sliced_surfaces = [
+        surface for surface in dagmc_model.surfaces
+        if _surface_is_constant_phi(dagmc_model, surface, tolerance)
+    ]
+    if sliced_surfaces:
+        reflecting_group = pydagmc.Group.create(
+            dagmc_model, name="boundary:reflecting"
+        )
+        for surface in sliced_surfaces:
+            reflecting_group.add_set(surface)
+    return sliced_surfaces
+
+
+def add_graveyard(
+    dagmc_model,
+    padding: float = 1.0,
+    name: str = "Graveyard",
+    reflective_slices: bool = True,
+):
+    """Add an enclosing box volume tagged as a DAGMC graveyard.
+
+    Parameters
+    ----------
+    dagmc_model : pydagmc.dagnav.Model
+        DAGMC model whose complete vertex bounding box is used.
+    padding : float, optional
+        Clearance on each side of the model bounding box, in the model's
+        coordinate units (the geometry generated above is in centimetres).
+    name : str, optional
+        Graveyard material name.  The default creates the required DAGMC
+        ``mat:Graveyard`` property.
+    reflective_slices : bool, optional
+        Tag constant-toroidal-angle cut surfaces with DAGMC's
+        ``boundary:reflecting`` property group.  Defaults to ``True``; full
+        toroidal models are unaffected because they have no such surfaces.
+
+    Returns
+    -------
+    pydagmc.dagnav.Volume
+        The newly created enclosing volume.
+
+    Notes
+    -----
+    This modifies the in-memory DAGMC model before it is written to H5M.  It
+    is therefore present while OpenMC initially loads the geometry, unlike
+    OpenMC's runtime ``build_graveyard`` option.
+    """
+    try:
+        import pydagmc
+        from pymoab import types
+    except ImportError as e:
+        raise ImportError(
+            str(e) + "\n\nPyDAGMC and PyMOAB are required to add a DAGMC graveyard."
+        )
+
+    root_set = dagmc_model.mb.get_root_set()
+    vertices = dagmc_model.mb.get_entities_by_type(root_set, types.MBVERTEX).to_array()
+    if len(vertices) == 0:
+        raise ValueError("Cannot add a graveyard to a DAGMC model without vertices")
+    if padding <= 0:
+        raise ValueError("graveyard padding must be positive")
+
+    coordinates = onp.asarray(dagmc_model.mb.get_coords(vertices), dtype=onp.float64)
+    lower = coordinates.reshape(-1, 3).min(axis=0) - padding
+    upper = coordinates.reshape(-1, 3).max(axis=0) + padding
+    corners = onp.asarray([
+        [lower[0], lower[1], lower[2]],
+        [upper[0], lower[1], lower[2]],
+        [upper[0], upper[1], lower[2]],
+        [lower[0], upper[1], lower[2]],
+        [lower[0], lower[1], upper[2]],
+        [upper[0], lower[1], upper[2]],
+        [upper[0], upper[1], upper[2]],
+        [lower[0], upper[1], upper[2]],
+    ], dtype=onp.float64)
+    box_vertices = dagmc_model.mb.create_vertices(corners).to_array()
+
+    # The winding is outward for each face of the box.
+    faces = onp.asarray([
+        (0, 2, 1), (0, 3, 2),  # z = lower
+        (4, 5, 6), (4, 6, 7),  # z = upper
+        (0, 4, 7), (0, 7, 3),  # x = lower
+        (1, 2, 6), (1, 6, 5),  # x = upper
+        (0, 1, 5), (0, 5, 4),  # y = lower
+        (3, 7, 6), (3, 6, 2),  # y = upper
+    ], dtype=onp.int32)
+
+    graveyard = dagmc_model.create_volume()
+    for face in faces:
+        triangles = dagmc_model.mb.create_elements(
+            types.MBTRI, box_vertices[face][None, :]
+        )
+        surface = dagmc_model.create_surface()
+        dagmc_model.mb.add_entities(surface.handle, triangles)
+        surface.senses = [graveyard, None]
+
+    # DAGMC requires exactly one ``mat:`` property on every volume.  The
+    # graveyard is no exception; using only a plain ``Graveyard`` group leaves
+    # Cardinal/OpenMC with an unclassified volume and can crash during setup.
+    graveyard_group = pydagmc.Group.create(dagmc_model, name="mat:" + name)
+    graveyard_group.add_set(graveyard)
+    if reflective_slices:
+        add_reflective_boundary(dagmc_model)
+    return graveyard
+
+
 def tetrahedral_mesh_to_moab_mesh(
     vertices: jnp.ndarray,
     connectivity: jnp.ndarray,
@@ -381,8 +570,10 @@ def tetrahedral_mesh_to_moab_mesh(
     
     
             
+    vertices, connectivity = _orient_and_validate_tetrahedra(
+        vertices, connectivity
+    )
     moab_vertices = moab_core.create_vertices(_moab_coordinates(vertices, conversion_factor)).to_array()
-    connectivity  = onp.array(connectivity)    
 
     connectivity_moab = moab_vertices[connectivity]
     tets_i            = moab_core.create_elements(types.MBTET, connectivity_moab)        
@@ -477,6 +668,9 @@ def tetrahedral_h5m_to_exodus(
         [vertex_index[int(vertex)] for vertex in moab.get_connectivity(tet)]
         for tet in tet_handles
     ], dtype=onp.int32)
+    points, all_connectivity = _orient_and_validate_tetrahedra(
+        points, all_connectivity
+    )
 
     if blocks is None:
         blocks = {}
@@ -568,14 +762,8 @@ def tetrahedral_mesh_to_exodus(
     except ImportError as exc:
         raise ImportError("netCDF4 is required for direct Exodus writing") from exc
 
-    points = onp.asarray(vertices, dtype=onp.float64) * conversion_factor
-    cells = onp.asarray(connectivity, dtype=onp.int64)
-    if cells.ndim != 2 or cells.shape[1] != 4:
-        raise ValueError("connectivity must have shape (n_tetrahedra, 4)")
-    if len(points.shape) != 2 or points.shape[1] != 3:
-        raise ValueError("vertices must have shape (n_vertices, 3)")
-    if onp.any(cells < 0) or onp.any(cells >= len(points)):
-        raise IndexError("tetrahedral connectivity references an invalid vertex")
+    points, cells = _orient_and_validate_tetrahedra(vertices, connectivity)
+    points = points * conversion_factor
     if not blocks:
         raise ValueError("blocks must contain at least one named element block")
 
