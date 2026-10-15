@@ -169,6 +169,123 @@ def _create_component_dagmc_model(components, pydagmc, core, types):
     return dagmc_model
 
 
+def create_dagmc_surface_mesh_from_tetrahedral_mesh(
+    vertices,
+    connectivity,
+    blocks,
+    conversion_factor=100.0,
+):
+    """Create a DAGMC model from a tetrahedral mesh and named element blocks.
+
+    The tetrahedral mesh is treated as the authoritative geometry.  Boundary
+    faces shared by two blocks become DAGMC material interfaces, while faces
+    belonging to one block become exterior boundaries.  This avoids the
+    independent surface triangulation used by :func:`create_dagmc_surface_mesh`
+    and guarantees that the DAGMC and Exodus meshes have identical interfaces.
+
+    Parameters
+    ----------
+    vertices, connectivity
+        Tetrahedral mesh arrays.  Connectivity is zero-based and has shape
+        ``(n_tetrahedra, 4)``.
+    blocks : dict
+        Mapping ``{material_name: tetrahedron_indices}``.  Every tetrahedron
+        must occur exactly once.
+    conversion_factor : float, optional
+        Coordinate conversion applied to the DAGMC model.  The default is
+        metres to centimetres.
+    """
+    try:
+        import pymoab
+        from pymoab import core, types
+    except ImportError as e:
+        raise ImportError(
+            str(e) + "\n\nPyMOAB is required to create a DAGMC geometry."
+        )
+    try:
+        import pydagmc
+    except ImportError as e:
+        raise ImportError(
+            str(e) + "\n\nPyDAGMC is required to create a DAGMC geometry."
+        )
+
+    points, tets = _orient_and_validate_tetrahedra(vertices, connectivity)
+    n_tets = len(tets)
+    tet_material = onp.full(n_tets, -1, dtype=onp.int64)
+    material_names = list(blocks)
+    for material_index, (material, indices) in enumerate(blocks.items()):
+        indices = onp.asarray(list(indices), dtype=onp.int64)
+        if onp.any(indices < 0) or onp.any(indices >= n_tets):
+            raise IndexError(f"Element index outside tetrahedral range in block {material!r}")
+        if onp.any(tet_material[indices] != -1):
+            raise ValueError("Tetrahedral material blocks overlap")
+        tet_material[indices] = material_index
+    if onp.any(tet_material == -1):
+        raise ValueError("Tetrahedral material blocks do not cover every tetrahedron")
+
+    # Outward-oriented faces for positively oriented tetrahedra.  The owner
+    # volume is on the inward side of each exterior face.
+    face_patterns = ((1, 2, 3), (0, 3, 2), (0, 1, 3), (0, 2, 1))
+    face_occurrences = {}
+    for tet_index, tet in enumerate(tets):
+        tet_points = points[tet]
+        tet_centroid = tet_points.mean(axis=0)
+        for opposite_face in face_patterns:
+            face = tet[list(opposite_face)]
+            face_points = points[face]
+            normal = onp.cross(face_points[1] - face_points[0], face_points[2] - face_points[0])
+            face_centroid = face_points.mean(axis=0)
+            if onp.dot(normal, tet_centroid - face_centroid) > 0.0:
+                face = face[[0, 2, 1]]
+            key = tuple(sorted(int(index) for index in face))
+            face_occurrences.setdefault(key, []).append(
+                (int(tet_material[tet_index]), tuple(int(index) for index in face))
+            )
+
+    if any(len(occurrences) > 2 for occurrences in face_occurrences.values()):
+        raise ValueError("A tetrahedral face is shared by more than two elements")
+
+    moab_core = core.Core()
+    dagmc_model = pydagmc.dagnav.Model(moab_core)
+    volumes = []
+    for _ in material_names:
+        dagmc_model.create_volume()
+        volumes.append(dagmc_model.volumes[-1])
+
+    moab_vertices = moab_core.create_vertices(
+        _moab_coordinates(points, conversion_factor)
+    ).to_array()
+    surfaces = {}
+    for occurrences in face_occurrences.values():
+        first_material, first_face = occurrences[0]
+        second_material = None
+        if len(occurrences) == 2:
+            second_material, _ = occurrences[1]
+            if first_material == second_material:
+                # Internal tetrahedral faces do not belong to the DAGMC
+                # boundary and must not be emitted.
+                continue
+        sense = (first_material, second_material)
+        surfaces.setdefault(sense, []).append(first_face)
+
+    for (first_material, second_material), faces in surfaces.items():
+        face_connectivity = onp.asarray(faces, dtype=onp.int32)
+        moab_surface_elements = moab_core.create_elements(
+            types.MBTRI, moab_vertices[face_connectivity]
+        )
+        surface = dagmc_model.create_surface()
+        dagmc_model.mb.add_entities(surface.handle, moab_surface_elements)
+        surface.senses = [
+            volumes[first_material],
+            None if second_material is None else volumes[second_material],
+        ]
+
+    for volume, material in zip(volumes, material_names):
+        group = pydagmc.Group.create(dagmc_model, name="mat:" + material)
+        group.add_set(volume)
+    return dagmc_model
+
+
 def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_surface : FluxSurface, material_names  : List[str], finitesize_coilset : FiniteSizeCoilSet = None, discrete_coilset : DiscreteFiniteSizeCoilSet = None, coil_material_name : str = None):
     
     '''
