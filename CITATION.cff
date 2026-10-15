@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use jax-sbgeom2, please cite it using this file."
+type: software
+title: "jax-sbgeom2"
+abstract: "A JAX-based Python package for differentiable stellarator geometry, including flux-surface representation, geometry extension, divertor and blanket meshing, coil modelling, and optimization workflows."
+authors:
+  - family-names: Bogaarts
+    given-names: Timo
+  - family-names: Kabiraj
+    given-names: Hridoy
+    orcid: "https://orcid.org/0009-0001-4737-710X"
+repository-code: "https://github.com/approx-infinity/jax-sbgeom2"
+url: "https://github.com/approx-infinity/jax-sbgeom2"
+license: MIT
+keywords:
+  - stellarator
+  - fusion
+  - differentiable geometry
+  - JAX
+  - flux surfaces
+  - divertor
+  - blanket meshing
