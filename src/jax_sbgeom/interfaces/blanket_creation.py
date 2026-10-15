@@ -3,7 +3,11 @@ import jax.numpy as jnp
 import numpy as np
 from dataclasses import dataclass
 from jax_sbgeom.flux_surfaces import ToroidalExtent, mesh_tetrahedra, FluxSurface, FluxSurfaceFourierExtended, ParametrisedSurface
-from jax_sbgeom.flux_surfaces.flux_surface_meshing import _mesh_tetrahedra, mesh_watertight_layers
+from jax_sbgeom.flux_surfaces.flux_surface_meshing import (
+    _mesh_tetrahedra,
+    _mesh_tetrahedra_connectivity,
+    mesh_watertight_layers,
+)
 
 from functools import cached_property
 
@@ -795,6 +799,88 @@ def _periodic_angle_mean(values):
     ))
 
 
+def _divertor_angular_grids(blanket, divertors):
+    """Return the angular grids shared by DAGMC and tetrahedral meshes."""
+    theta_edges = [d.poloidal_start for d in divertors]
+    theta_edges += [d.poloidal_start + d.poloidal_extent for d in divertors]
+    theta = _angular_grid(0.0, 2 * np.pi, blanket.n_theta, theta_edges, closed=True)
+    phi_edges = [d.toroidal_start for d in divertors]
+    phi_edges += [d.toroidal_start + _divertor_toroidal_width(d) for d in divertors]
+    phi = _angular_grid(
+        float(blanket.toroidal_extent.start),
+        float(blanket.toroidal_extent.end),
+        blanket.n_phi,
+        phi_edges,
+        closed=bool(blanket.toroidal_extent.full_angle()),
+    )
+    return theta, phi
+
+
+def _mesh_tetrahedra_angular_grid(flux_surface, s_layers, include_axis,
+                                  full_angle, theta, phi):
+    """Create structured tetrahedra on explicit, possibly nonuniform grids."""
+    theta = jnp.asarray(theta)
+    phi = jnp.asarray(phi)
+    connectivity = _mesh_tetrahedra_connectivity(
+        len(s_layers), include_axis, full_angle, len(theta), len(phi)
+    )
+    if include_axis:
+        s_mesh, theta_mesh, phi_mesh = jnp.meshgrid(
+            jnp.asarray(s_layers)[1:], theta, phi, indexing="ij"
+        )
+        axis = jnp.zeros(len(phi))
+        coordinates = (
+            jnp.concatenate((axis, s_mesh.ravel())),
+            jnp.concatenate((axis, theta_mesh.ravel())),
+            jnp.concatenate((phi, phi_mesh.ravel())),
+        )
+    else:
+        s_mesh, theta_mesh, phi_mesh = jnp.meshgrid(
+            jnp.asarray(s_layers), theta, phi, indexing="ij"
+        )
+        coordinates = (s_mesh.ravel(), theta_mesh.ravel(), phi_mesh.ravel())
+    return flux_surface.cartesian_position(*coordinates), connectivity
+
+
+def _tetrahedral_angular_cell_mask(blanket, divertors, theta=None, phi=None):
+    """Return the divertor mask on structured angular cells.
+
+    The tetrahedral connectivity splits every angular/radial hexahedron into
+    six tetrahedra.  Masking those tetrahedra independently makes a slanted
+    footprint cut through a single hexahedron, leaving a non-conformal mix of
+    blanket and divertor tetrahedra.  Classify the parent angular cell once so
+    all six tetrahedra receive the same material.
+    """
+    if theta is None or phi is None:
+        theta, phi = _divertor_angular_grids(blanket, divertors)
+    theta = np.asarray(theta)
+    phi = np.asarray(phi)
+    theta_centres = 0.5 * (theta + np.roll(theta, -1))
+    theta_centres[-1] = 0.5 * (theta[-1] + theta[0] + 2 * np.pi)
+    if blanket.toroidal_extent.full_angle():
+        phi_centres = 0.5 * (phi + np.roll(phi, -1))
+        phi_centres[-1] = 0.5 * (phi[-1] + phi[0] + 2 * np.pi)
+        n_phi_cells = len(phi)
+    else:
+        phi_centres = 0.5 * (phi[:-1] + phi[1:])
+        n_phi_cells = len(phi) - 1
+    n_theta_cells = len(theta)
+
+    theta_grid, phi_grid = np.meshgrid(theta_centres, phi_centres, indexing="ij")
+    cell_mask = np.asarray(_get_divertor_mask(
+        jnp.asarray(theta_grid.ravel()),
+        jnp.asarray(phi_grid.ravel()),
+        divertors,
+    )).reshape(n_theta_cells, n_phi_cells)
+
+    # Connectivity is ordered [radial layer, phi cell, theta cell, tetra].
+    # Transpose to [phi cell, theta cell] before flattening to match it.
+    cell_mask = cell_mask.T
+    return np.broadcast_to(
+        cell_mask[..., None], (n_phi_cells, n_theta_cells, 6)
+    ).reshape(-1)
+
+
 def _mesh_tetrahedral_divertors(
     flux_surface,
     blanket,
@@ -820,6 +906,12 @@ def _mesh_tetrahedral_divertors(
         )
         return (mesh, {}) if return_blocks else mesh
 
+    # Keep the tetrahedral angular cells identical to the angular cells used
+    # by _build_divertor_volume_surface_meshes.  In particular, this inserts
+    # every divertor cut into the FE mesh instead of classifying a cell that
+    # straddles a DAGMC material boundary by its centre.
+    theta_grid, phi_grid = _divertor_angular_grids(blanket, expanded)
+
     if layer_names is None:
         layer_names = tuple(
             f"blanket_layer_{i}" for i in range(blanket.n_physical_layers - 1)
@@ -836,148 +928,163 @@ def _mesh_tetrahedral_divertors(
     if len(divertor_layer_names) != len(expanded[0].layer_names):
         raise ValueError("divertor_layer_names must contain one name per divertor layer")
 
-    blanket_s_layers = _compute_s_spacing_transformed_axis(blanket, s_power_sampling)
-    blanket_points, blanket_connectivity = _mesh_tetrahedra(
-        flux_surface,
-        blanket_s_layers,
-        True,
-        blanket.toroidal_extent.start,
-        blanket.toroidal_extent.end,
-        bool(blanket.toroidal_extent.full_angle()),
-        blanket.n_theta,
-        blanket.n_phi,
-    )
-    s_coords, theta_coords, phi_coords = _tetrahedral_parameter_coordinates(
-        blanket_s_layers, blanket
+    blanket_s_layers = np.asarray(
+        _compute_s_spacing_transformed_axis(blanket, s_power_sampling),
+        dtype=float,
     )
 
-    # A tetrahedron belongs to a footprint when the angular cell containing
-    # its non-axis vertices does.  Axis vertices have no meaningful poloidal
-    # angle and are excluded from this centroid calculation.
-    tet_params = []
-    for tet in np.asarray(blanket_connectivity):
-        non_axis = np.asarray(s_coords)[tet] > 0
-        indices = np.asarray(tet)[non_axis]
-        tet_params.append((
-            _periodic_angle_mean(np.asarray(theta_coords)[indices]),
-            _periodic_angle_mean(np.asarray(phi_coords)[indices]),
-        ))
-    tet_params = np.asarray(tet_params)
-    occupied = np.asarray(_get_divertor_mask(
-        jnp.asarray(tet_params[:, 0]), jnp.asarray(tet_params[:, 1]), expanded
-    ))
-    # Divertors replace the external blanket stack only.  Layer 0 is the
-    # axis/interior (plasma) region and must remain present everywhere,
-    # including underneath a divertor footprint.
-    blanket_layer_ids = np.asarray(blanket.layer_array)
-    occupied = occupied & (blanket_layer_ids > 0)
-    blanket_connectivity_np = np.asarray(blanket_connectivity)
-    kept_blanket_indices = np.flatnonzero(~occupied)
-    kept_layer_ids = blanket_layer_ids[kept_blanket_indices]
-    if not include_plasma:
-        keep_external = kept_layer_ids > 0
-        kept_blanket_indices = kept_blanket_indices[keep_external]
-        kept_layer_ids = kept_layer_ids[keep_external]
-    combined_connectivity = [blanket_connectivity_np[kept_blanket_indices]]
-    combined_points = [np.asarray(blanket_points)]
-    point_offset = len(blanket_points)
-    blocks = {
-        name: []
-        for name in tuple(layer_names) + tuple(divertor_layer_names)
-    }
-    interior_indices = np.flatnonzero(kept_layer_ids == 0)
-    if include_plasma and len(interior_indices):
-        blocks[interior_layer_name] = interior_indices.tolist()
-    for layer_index, name in enumerate(layer_names):
-        # Layer 0 is the axis/interior region.  The named blanket materials
-        # occupy the intervals represented by layer ids 1..n_physical_layers-1.
-        physical_layer_id = layer_index + 1
-        blocks[name].extend(
-            np.flatnonzero(kept_layer_ids == physical_layer_id).tolist()
-        )
-    combined_element_offset = len(kept_blanket_indices)
-
-    # Map a divertor's fractional radial thickness to the transformed-axis
-    # coordinate, accounting for the physical spacing of blanket layers.
-    # The first transformed interval is from s=2 to s=3, etc.; its first
-    # surface is the inner blanket boundary, so include that interval too.
+    # Map divertor material boundaries onto the blanket's physical radial
+    # extent, then insert them into one shared grid used by both components.
     interface_distances = np.asarray([
-        float(np.mean(np.asarray(jnp.linalg.norm(
-            flux_surface.cartesian_position(
-                2.0 + i, jnp.asarray([0.0]), jnp.asarray([0.0])
-            )
-            - flux_surface.cartesian_position(
-                2.0 + i + 1, jnp.asarray([0.0]), jnp.asarray([0.0])
-            ),
-            axis=-1,
-        ))))
-        for i in range(blanket.n_physical_layers)
+        float(np.linalg.norm(
+            np.asarray(flux_surface.cartesian_position(
+                2.0 + index, jnp.asarray([0.0]), jnp.asarray([0.0])
+            ))
+            - np.asarray(flux_surface.cartesian_position(
+                3.0 + index, jnp.asarray([0.0]), jnp.asarray([0.0])
+            ))
+        ).mean())
+        for index in range(blanket.n_physical_layers - 1)
     ])
-    cumulative = np.concatenate(([0.0], np.cumsum(interface_distances)))
-    total = cumulative[-1]
+    cumulative_distances = np.concatenate(([0.0], np.cumsum(interface_distances)))
+    total_distance = cumulative_distances[-1]
 
     def fraction_to_s(fraction):
-        target = float(fraction) * total
-        interval = min(np.searchsorted(cumulative, target, side="right") - 1,
-                       len(interface_distances) - 1)
-        width = max(interface_distances[interval], 1e-15)
-        return 2.0 + interval + (target - cumulative[interval]) / width
+        target_distance = float(fraction) * total_distance
+        if fraction >= 1.0 - 1e-12:
+            return 2.0 + len(interface_distances)
+        interval = min(
+            np.searchsorted(cumulative_distances, target_distance, side="right") - 1,
+            len(interface_distances) - 1,
+        )
+        interval_width = max(interface_distances[interval], 1e-15)
+        return 2.0 + interval + (
+            target_distance - cumulative_distances[interval]
+        ) / interval_width
 
+    divertor_s_layers = []
     for divertor in expanded:
-        fractions = [0.0]
-        cumulative_fraction = 0.0
+        if tuple(divertor.layer_names) != tuple(expanded[0].layer_names):
+            raise ValueError("all divertors must use the same material layer names")
         total_thickness = float(sum(divertor.thicknesses))
-        for thickness in divertor.thicknesses:
-            cumulative_fraction += float(thickness) / total_thickness
-            fractions.append(cumulative_fraction)
-        divertor_s_layers = jnp.asarray([fraction_to_s(f) for f in fractions])
-        points, connectivity = _mesh_tetrahedra(
-            flux_surface,
-            divertor_s_layers,
-            False,
-            blanket.toroidal_extent.start,
-            blanket.toroidal_extent.end,
-            bool(blanket.toroidal_extent.full_angle()),
-            blanket.n_theta,
-            blanket.n_phi,
-        )
-        _, theta, phi = _tetrahedral_parameter_coordinates(
-            divertor_s_layers, blanket, include_axis=False
-        )
-        connectivity_np = np.asarray(connectivity)
-        tet_theta = np.asarray([
-            _periodic_angle_mean(np.asarray(theta)[tet])
-            for tet in connectivity_np
-        ])
-        tet_phi = np.asarray([
-            _periodic_angle_mean(np.asarray(phi)[tet])
-            for tet in connectivity_np
-        ])
-        mask = np.asarray(_get_divertor_mask(
-            jnp.asarray(tet_theta), jnp.asarray(tet_phi), (divertor,)
+        fractions = np.concatenate((
+            [0.0],
+            np.cumsum(np.asarray(divertor.thicknesses, dtype=float)) / total_thickness,
         ))
-        selected_indices = np.flatnonzero(mask)
-        combined_points.append(np.asarray(points))
-        combined_connectivity.append(connectivity_np[selected_indices] + point_offset)
-        elements_per_layer = 6 * blanket.n_theta * (
-            blanket.n_phi if blanket.toroidal_extent.full_angle() else blanket.n_phi - 1
+        divertor_s_layers.append(np.asarray([fraction_to_s(f) for f in fractions]))
+
+    radial_values = np.sort(np.concatenate((blanket_s_layers, *divertor_s_layers)))
+    radial_grid = []
+    for value in radial_values:
+        if not radial_grid or value - radial_grid[-1] > 1e-10:
+            radial_grid.append(float(value))
+    radial_grid = np.asarray(radial_grid)
+
+    points, connectivity = _mesh_tetrahedra_angular_grid(
+        flux_surface,
+        jnp.asarray(radial_grid),
+        True,
+        bool(blanket.toroidal_extent.full_angle()),
+        theta_grid,
+        phi_grid,
+    )
+    points = np.asarray(points)
+    connectivity = np.asarray(connectivity)
+
+    n_phi_cells = len(phi_grid) if blanket.toroidal_extent.full_angle() else len(phi_grid) - 1
+    n_angular_cells = len(theta_grid) * n_phi_cells
+    n_axis_tets = 3 * n_angular_cells
+    regular_group_size = 6 * n_angular_cells
+    n_regular_groups = len(radial_grid) - 2
+    expected_tets = n_axis_tets + n_regular_groups * regular_group_size
+    if len(connectivity) != expected_tets:
+        raise RuntimeError("shared radial grid produced inconsistent tetrahedron ordering")
+
+    # Each divertor mask classifies whole angular cells; all six tetrahedra
+    # from a cell therefore share the same material and interface triangulation.
+    divertor_cell_masks = [
+        _tetrahedral_angular_cell_mask(
+            blanket, (divertor,), theta_grid, phi_grid
+        ).reshape(n_angular_cells, 6)[:, 0]
+        for divertor in expanded
+    ]
+    overlap_count = np.sum(np.stack(divertor_cell_masks), axis=0)
+    if np.any(overlap_count > 1):
+        raise ValueError("overlapping divertor footprints are not supported")
+    occupied_cells = overlap_count > 0
+
+    # The original radial IDs label the axis fan first, then each interval in
+    # the unrefined blanket grid. Added divertor knots inherit their parent ID.
+    original_radial_ids = np.repeat(
+        np.arange(blanket.n_physical_layers),
+        np.asarray(blanket.resolution_layers),
+    )
+    if len(original_radial_ids) != len(blanket_s_layers) - 1:
+        raise RuntimeError("blanket radial grid and material labels are inconsistent")
+    group_material_ids = [0]
+    for lower, upper in zip(radial_grid[1:-1], radial_grid[2:]):
+        midpoint = 0.5 * (lower + upper)
+        original_interval = np.searchsorted(
+            blanket_s_layers, midpoint, side="right"
+        ) - 1
+        original_interval = int(np.clip(
+            original_interval, 0, len(original_radial_ids) - 1
+        ))
+        group_material_ids.append(int(original_radial_ids[original_interval]))
+
+    blocks = {name: [] for name in tuple(layer_names) + tuple(divertor_layer_names)}
+    if include_plasma:
+        blocks[interior_layer_name] = []
+    selected_elements = []
+
+    def append_block(name, element_indices):
+        element_indices = np.asarray(element_indices, dtype=np.int64)
+        if not len(element_indices):
+            return
+        first_index = len(selected_elements)
+        selected_elements.extend(element_indices.tolist())
+        blocks[name].extend(range(first_index, first_index + len(element_indices)))
+
+    group_offsets = [0, n_axis_tets]
+    for _ in range(n_regular_groups):
+        group_offsets.append(group_offsets[-1] + regular_group_size)
+
+    for group_index, material_id in enumerate(group_material_ids):
+        element_indices = np.arange(
+            group_offsets[group_index], group_offsets[group_index + 1]
         )
-        for layer_index, name in enumerate(divertor_layer_names):
-            layer_start = layer_index * elements_per_layer
-            layer_end = (layer_index + 1) * elements_per_layer
-            selected_layer_indices = np.flatnonzero(
-                (selected_indices >= layer_start)
-                & (selected_indices < layer_end)
+        if group_index == 0:
+            if include_plasma:
+                append_block(interior_layer_name, element_indices)
+            continue
+
+        lower = radial_grid[group_index]
+        upper = radial_grid[group_index + 1]
+        midpoint = 0.5 * (lower + upper)
+        blanket_tet_mask = np.repeat(~occupied_cells, 6)
+        if material_id == 0:
+            if include_plasma:
+                append_block(interior_layer_name, element_indices[blanket_tet_mask])
+        else:
+            append_block(
+                layer_names[material_id - 1],
+                element_indices[blanket_tet_mask],
             )
-            blocks[name].extend(
-                (combined_element_offset + selected_layer_indices).tolist()
+
+        for divertor, mask, interfaces in zip(
+            expanded, divertor_cell_masks, divertor_s_layers
+        ):
+            divertor_layer = np.searchsorted(interfaces, midpoint, side="right") - 1
+            if divertor_layer < 0 or divertor_layer >= len(divertor_layer_names):
+                continue
+            append_block(
+                divertor_layer_names[divertor_layer],
+                element_indices[np.repeat(mask, 6)],
             )
-        combined_element_offset += len(selected_indices)
-        point_offset += len(points)
 
     mesh = (
-        jnp.asarray(np.concatenate(combined_points, axis=0)),
-        jnp.asarray(np.concatenate(combined_connectivity, axis=0), dtype=jnp.int32),
+        jnp.asarray(points),
+        jnp.asarray(connectivity[np.asarray(selected_elements)], dtype=jnp.int32),
     )
     return (mesh, blocks) if return_blocks else mesh
 

@@ -6,6 +6,9 @@ from jax_sbgeom.interfaces.blanket_creation import (
     Divertor,
     LayeredDiscreteBlanketPlasmaTransformed,
     _get_expanded_divertors,
+    _divertor_angular_grids,
+    _tetrahedral_angular_cell_mask,
+    _mesh_tetrahedral_divertors,
 )
 
 
@@ -152,3 +155,71 @@ def test_divertor_thicknesses_follow_physical_spacing_not_layer_index():
     breeding_width = breeding[-n_surface_points:, 2] - breeding[:n_surface_points, 2]
     ratio = np.median(shield_width / breeding_width)
     assert np.isclose(ratio, 0.25 / 0.246, rtol=1e-6)
+
+
+def test_slanted_tetrahedral_footprint_keeps_angular_cells_conformal():
+    divertor = Divertor(
+        poloidal_start=0.5,
+        poloidal_extent=0.4,
+        toroidal_start=0.0,
+        toroidal_extent=1.0,
+        layer_names=("Armor",),
+        thicknesses=(0.003,),
+        poloidal_end=1.5,
+    )
+    blanket = LayeredDiscreteBlanketPlasmaTransformed(
+        n_theta=12,
+        n_phi=11,
+        resolution_layers=(2, 2),
+        toroidal_extent=ToroidalExtent(0.0, 1.0),
+        divertors=(divertor,),
+    )
+
+    mask = _tetrahedral_angular_cell_mask(blanket, (divertor,))
+    theta, phi = _divertor_angular_grids(blanket, (divertor,))
+    n_phi_cells = len(phi) - 1
+    assert len(mask) == len(theta) * n_phi_cells * 6
+    reshaped = mask.reshape(n_phi_cells, len(theta), 6)
+    assert np.all(reshaped == reshaped[..., :1])
+
+
+def test_tetrahedral_divertor_interface_shares_faces_with_blanket():
+    divertor = Divertor(
+        poloidal_start=0.2,
+        poloidal_extent=0.5,
+        toroidal_start=0.1,
+        toroidal_extent=0.4,
+        layer_names=("Armor", "HeatSink"),
+        thicknesses=(0.5, 0.5),
+    )
+    blanket = LayeredDiscreteBlanketPlasmaTransformed(
+        n_theta=10,
+        n_phi=10,
+        resolution_layers=(2, 2, 2),
+        toroidal_extent=ToroidalExtent(0.0, 1.0),
+        divertors=(divertor,),
+    )
+    (points, connectivity), blocks = _mesh_tetrahedral_divertors(
+        _PlanarSurface(),
+        blanket,
+        s_power_sampling=2,
+        layer_names=("BlanketInner", "BlanketOuter"),
+        divertor_layer_names=divertor.layer_names,
+        include_plasma=False,
+        return_blocks=True,
+    )
+
+    connectivity = np.asarray(connectivity)
+    blanket_blocks = {"BlanketInner", "BlanketOuter"}
+    divertor_blocks = {"Armor", "HeatSink"}
+    face_blocks = {}
+    for block, element_indices in blocks.items():
+        for element in connectivity[np.asarray(element_indices, dtype=int)]:
+            for local_face in ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3)):
+                face = tuple(sorted(element[list(local_face)].tolist()))
+                face_blocks.setdefault(face, set()).add(block)
+
+    assert any(
+        owners & blanket_blocks and owners & divertor_blocks
+        for owners in face_blocks.values()
+    )
