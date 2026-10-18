@@ -266,9 +266,15 @@ def create_dagmc_surface_mesh_from_tetrahedral_mesh(
                 # boundary and must not be emitted.
                 continue
         sense = (first_material, second_material)
-        surfaces.setdefault(sense, []).append(first_face)
+        phi = _constant_phi_angle(points[onp.asarray(first_face)], tolerance=1.0e-10)
+        # Keep each constant-phi patch as its own DAGMC surface.  If all
+        # boundary triangles for a material are merged into one surface, the
+        # toroidal end caps become inseparable from the curved exterior and
+        # cannot receive a surface-level boundary condition.
+        phi_key = None if phi is None else round(phi, 10)
+        surfaces.setdefault((sense, phi_key), []).append(first_face)
 
-    for (first_material, second_material), faces in surfaces.items():
+    for ((first_material, second_material), _phi_key), faces in surfaces.items():
         face_connectivity = onp.asarray(faces, dtype=onp.int32)
         moab_surface_elements = moab_core.create_elements(
             types.MBTRI, moab_vertices[face_connectivity]
@@ -498,6 +504,30 @@ def create_dagmc_surface_mesh(discrete_blanket : LayeredDiscreteBlanket, flux_su
     return dagmc_model
 
 
+def _constant_phi_angle(coordinates, tolerance=1.0e-10):
+    """Return the common toroidal angle for coplanar constant-phi points."""
+    coordinates = onp.asarray(coordinates, dtype=onp.float64).reshape(-1, 3)
+    radius = onp.hypot(coordinates[:, 0], coordinates[:, 1])
+    radius_cutoff = max(float(onp.max(radius)) * 1.0e-12, onp.finfo(float).tiny)
+    off_axis = radius > radius_cutoff
+    if onp.count_nonzero(off_axis) < 3:
+        return None
+
+    phi = onp.arctan2(coordinates[off_axis, 1], coordinates[off_axis, 0])
+    mean_direction = onp.sum(onp.exp(1j * phi))
+    if abs(mean_direction) <= onp.finfo(float).eps * len(phi):
+        return None
+    reference_phi = float(onp.angle(mean_direction))
+    residual = onp.angle(onp.exp(1j * (phi - reference_phi)))
+    if float(onp.max(onp.abs(residual))) > tolerance:
+        return None
+
+    normalized_phi = reference_phi % (2.0 * onp.pi)
+    if 2.0 * onp.pi - normalized_phi <= tolerance:
+        normalized_phi = 0.0
+    return normalized_phi
+
+
 def _surface_is_constant_phi(dagmc_model, surface, tolerance=1.0e-10):
     """Return whether a surface lies on a constant-toroidal-angle cut.
 
@@ -505,16 +535,15 @@ def _surface_is_constant_phi(dagmc_model, surface, tolerance=1.0e-10):
     Looking at the vertex coordinates keeps this independent of surface ids,
     which is important for models assembled from divertor components.
     """
-    # DAGMC surfaces are MOAB entity sets, so first retrieve their triangle
-    # entities.  Asking MOAB for vertex adjacencies directly from the entity
-    # set raises MB_TYPE_OUT_OF_RANGE in several PyMOAB versions.
-    triangles = dagmc_model.mb.get_entities_by_handle(surface.handle)
-    vertices = dagmc_model.mb.get_adjacencies(triangles, 0).to_array()
-    if len(vertices) < 3:
+    # Use PyDAGMC's surface accessor: get_entities_by_handle(surface.handle)
+    # does not return the contained triangle elements in all supported
+    # PyMOAB versions, which makes every surface appear empty.
+    coordinates = onp.asarray(surface.triangle_coords, dtype=onp.float64).reshape(-1, 3)
+    if len(coordinates) < 3:
         return False
-    coordinates = onp.asarray(dagmc_model.mb.get_coords(vertices), dtype=onp.float64).reshape(-1, 3)
-    phi = onp.unwrap(onp.arctan2(coordinates[:, 1], coordinates[:, 0]))
-    return float(onp.ptp(phi)) <= tolerance
+    # MOAB does not promise an ordering for returned vertices.  The circular
+    # comparison in this helper is order-independent and handles the +/-pi seam.
+    return _constant_phi_angle(coordinates, tolerance) is not None
 
 
 def add_reflective_boundary(dagmc_model, tolerance: float = 1.0e-10):
