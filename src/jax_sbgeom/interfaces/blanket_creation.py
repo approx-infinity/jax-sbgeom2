@@ -842,22 +842,30 @@ def _mesh_tetrahedra_angular_grid(flux_surface, s_layers, include_axis,
     return flux_surface.cartesian_position(*coordinates), connectivity
 
 
-def _columnwise_theta_boundaries(phi_values, n_theta, divertors):
+def _columnwise_theta_boundaries(phi_values, n_theta, divertors,
+                                poloidal_segments=1):
     """Return poloidal boundaries for each toroidal point.
 
-    The unmodified grid is uniform.  At a toroidal location only the two
-    uniform boundaries nearest an active divertor's lower and upper edge are
-    replaced.  Consequently, a divertor trajectory can be followed from one
-    toroidal column to the next without changing unrelated columns.
+    The unmodified grid is uniform. At each toroidal location, boundaries
+    nearest the poloidal module cuts and active divertor edges are replaced.
+    Consequently, module cuts remain aligned and divertor trajectories can
+    follow their local positions without changing unrelated columns.
     """
     phi_values = np.asarray(phi_values, dtype=float)
     base = np.linspace(0.0, 2.0 * np.pi, n_theta + 1)
     result = np.broadcast_to(base, (len(phi_values), n_theta + 1)).copy()
     cell_width = 2.0 * np.pi / n_theta
     logical_boundary_indices = tuple(range(1, n_theta))
+    segment_edges = np.linspace(
+        0.0, 2.0 * np.pi, int(poloidal_segments), endpoint=False
+    )[1:]
 
     for column, phi in enumerate(phi_values):
-        edges = []
+        # Keep module boundaries on the grid while also tracking the local
+        # divertor edges.  Assigning all targets to the existing logical
+        # boundaries preserves a fixed tensor topology without flattening
+        # boundaries from different toroidal columns into one global grid.
+        edges = list(segment_edges)
         for divertor in divertors:
             start = float(divertor.toroidal_start)
             width = _divertor_toroidal_width(divertor)
@@ -870,22 +878,54 @@ def _columnwise_theta_boundaries(phi_values, n_theta, divertors):
                 edges.extend((lower, upper))
 
         if edges:
-            # Assign all active edges together. Independent greedy assignment
-            # can give the second edge a boundary on the wrong side of the
-            # first one as the diagonal crosses a uniform grid line.
-            import itertools
+            # Assign all active edges together so a divertor edge cannot be
+            # placed on the wrong side of a neighboring module cut.
             ordered_edges = np.sort(np.asarray(edges, dtype=float))
+            unique_edges = [ordered_edges[0]]
+            for edge in ordered_edges[1:]:
+                if edge - unique_edges[-1] > 1e-10:
+                    unique_edges.append(edge)
+            ordered_edges = np.asarray(unique_edges)
             candidates = logical_boundary_indices
-            if len(ordered_edges) <= len(logical_boundary_indices):
-                assignment = min(
-                    itertools.combinations(candidates, len(ordered_edges)),
-                    key=lambda indices: sum(
-                        (index * cell_width - edge) ** 2
-                        for index, edge in zip(indices, ordered_edges)
-                    ),
+            if len(ordered_edges) > len(candidates):
+                raise ValueError(
+                    "n_theta is too small to align all poloidal segment and "
+                    "divertor boundaries in a toroidal column"
                 )
-                for target, edge in zip(assignment, ordered_edges):
-                    result[column, target] = edge
+            # Find the minimum-cost order-preserving assignment in O(m*n),
+            # where m is the number of target edges and n is n_theta - 1.
+            # Enumerating all candidate subsets becomes prohibitively
+            # expensive after adding module boundaries to divertor edges.
+            candidate_angles = np.asarray(candidates, dtype=float) * cell_width
+            costs = (ordered_edges[:, None] - candidate_angles[None, :]) ** 2
+            n_edges, n_candidates = costs.shape
+            assignment_cost = np.full(
+                (n_edges + 1, n_candidates + 1), np.inf, dtype=float
+            )
+            assignment_cost[0, :] = 0.0
+            for edge_index in range(1, n_edges + 1):
+                for candidate_index in range(1, n_candidates + 1):
+                    skip = assignment_cost[edge_index, candidate_index - 1]
+                    take = (
+                        assignment_cost[edge_index - 1, candidate_index - 1]
+                        + costs[edge_index - 1, candidate_index - 1]
+                    )
+                    assignment_cost[edge_index, candidate_index] = min(skip, take)
+
+            assignment = [0] * n_edges
+            edge_index, candidate_index = n_edges, n_candidates
+            while edge_index:
+                take = (
+                    assignment_cost[edge_index - 1, candidate_index - 1]
+                    + costs[edge_index - 1, candidate_index - 1]
+                )
+                skip = assignment_cost[edge_index, candidate_index - 1]
+                if take <= skip:
+                    assignment[edge_index - 1] = candidates[candidate_index - 1]
+                    edge_index -= 1
+                candidate_index -= 1
+            for target, edge in zip(assignment, ordered_edges):
+                result[column, target] = edge
 
         if np.any(np.diff(result[column]) <= 1e-10):
             result[column] = base
@@ -925,6 +965,7 @@ def _mesh_tetrahedra_columnwise(flux_surface, s_layers, full_angle,
 def _mesh_tetrahedra_columnwise_with_gaps(
     flux_surface, s_layers, full_angle, theta_boundaries, phi,
     theta_gap, phi_gap, gap_intervals=None,
+    theta_segment_boundaries=None, phi_segment_boundaries=None,
 ):
     """Column-wise mesh with physically separated angular cell faces."""
     theta_boundaries = np.asarray(theta_boundaries, dtype=float)
@@ -936,19 +977,22 @@ def _mesh_tetrahedra_columnwise_with_gaps(
             flux_surface, s_layers, full_angle, theta_boundaries, phi
         )
 
-    theta_low = theta_boundaries[:, :-1] + 0.5 * theta_gap
-    theta_high = theta_boundaries[:, 1:] - 0.5 * theta_gap
-    if np.any(theta_high <= theta_low):
-        raise ValueError("segments_gap is too large for the poloidal cell width")
+    theta_segment_boundaries = np.asarray(
+        [] if theta_segment_boundaries is None else theta_segment_boundaries,
+        dtype=float,
+    )
+    phi_segment_boundaries = np.asarray(
+        [] if phi_segment_boundaries is None else phi_segment_boundaries,
+        dtype=float,
+    )
 
-    phi_low = np.asarray(phi[:n_phi_cells], dtype=float) + 0.5 * phi_gap
-    if full_angle:
-        phi_high = np.roll(phi, -1)[:n_phi_cells] - 0.5 * phi_gap
-        phi_high[-1] += 2.0 * np.pi
-    else:
-        phi_high = phi[1:] - 0.5 * phi_gap
-    if np.any(phi_high <= phi_low):
-        raise ValueError("segments_gap is too large for the toroidal cell width")
+    def is_segment_edge(value, edges, periodic=False):
+        if not len(edges):
+            return False
+        delta = np.abs(edges - value)
+        if periodic:
+            delta = np.minimum(delta, 2.0 * np.pi - delta)
+        return bool(np.any(delta < 1e-10))
 
     s_values = np.asarray(s_layers, dtype=float)
     if gap_intervals is None:
@@ -957,12 +1001,38 @@ def _mesh_tetrahedra_columnwise_with_gaps(
     if gap_intervals.shape[0] != len(s_values) - 1:
         raise ValueError("gap_intervals must match the radial interval count")
     points = []
+    point_indices = {}
     cells = []
     axis_indices = []
     # Keep axis points shared between neighboring toroidal columns.
     for value in phi:
         axis_indices.append(len(points))
         points.append((0.0, 0.0, value))
+
+    def point_index(s_value, theta_value, phi_value):
+        # Adjacent tetrahedra must share vertex indices wherever their
+        # coordinates coincide. DAGMC face pairing is topological (by node
+        # index), so duplicate coordinates with distinct indices create
+        # unpaired, coincident exterior faces. The angular canonicalization
+        # also welds the periodic theta seam while retaining real gap offsets.
+        theta_key = round(float(theta_value) % (2.0 * np.pi), 14)
+        if np.isclose(theta_key, 2.0 * np.pi, atol=1e-14):
+            theta_key = 0.0
+        phi_key = float(phi_value)
+        if full_angle:
+            phi_key %= 2.0 * np.pi
+            phi_key = round(phi_key, 14)
+            if np.isclose(phi_key, 2.0 * np.pi, atol=1e-14):
+                phi_key = 0.0
+        else:
+            phi_key = round(phi_key, 14)
+        key = (round(float(s_value), 14), theta_key, phi_key)
+        index = point_indices.get(key)
+        if index is None:
+            index = len(points)
+            point_indices[key] = index
+            points.append((float(s_value), float(theta_value), float(phi_value)))
+        return index
 
     # Each radial interval owns its angular corner points. A gap is therefore
     # introduced only in intervals selected for segmentation; intervals with
@@ -972,17 +1042,12 @@ def _mesh_tetrahedra_columnwise_with_gaps(
         interval_gap = gap_intervals[interval]
         interval_has_cell_gaps = interval_gap.ndim > 0
         use_gap = bool(interval_gap) if not interval_has_cell_gaps else False
-        lower_theta = theta_low if use_gap else theta_boundaries[:, :-1]
-        upper_theta = theta_high if use_gap else theta_boundaries[:, 1:]
-        lower_phi = phi_low if use_gap else phi[:n_phi_cells]
         if full_angle:
             upper_phi = (np.roll(phi, -1)[:n_phi_cells] +
                          np.where(np.arange(n_phi_cells) == n_phi_cells - 1,
                                   2.0 * np.pi, 0.0))
         else:
             upper_phi = phi[1:]
-        if use_gap:
-            upper_phi = phi_high
 
         interval_points = {}
         for column in range(n_phi_cells):
@@ -992,24 +1057,50 @@ def _mesh_tetrahedra_columnwise_with_gaps(
                     bool(interval_gap[column, theta_index])
                     if interval_has_cell_gaps else use_gap
                 )
+                next_column = (column + 1) % len(phi)
+                next_phi = upper_phi[column]
                 cell_theta_low = (
-                    theta_low[column, theta_index] if cell_gap
-                    else theta_boundaries[column, theta_index]
+                    theta_boundaries[column, theta_index]
+                    + (0.5 * theta_gap if cell_gap and is_segment_edge(
+                        theta_boundaries[column, theta_index],
+                        theta_segment_boundaries, True
+                    ) else 0.0)
                 )
                 cell_theta_high = (
-                    theta_high[column, theta_index] if cell_gap
-                    else theta_boundaries[column, theta_index + 1]
+                    theta_boundaries[column, theta_index + 1]
+                    - (0.5 * theta_gap if cell_gap and is_segment_edge(
+                        theta_boundaries[column, theta_index + 1] % (2.0 * np.pi),
+                        theta_segment_boundaries, True
+                    ) else 0.0)
                 )
                 next_theta_low = (
-                    theta_low[next_column, theta_index] if cell_gap
-                    else theta_boundaries[next_column, theta_index]
+                    theta_boundaries[next_column, theta_index]
+                    + (0.5 * theta_gap if cell_gap and is_segment_edge(
+                        theta_boundaries[next_column, theta_index],
+                        theta_segment_boundaries, True
+                    ) else 0.0)
                 )
                 next_theta_high = (
-                    theta_high[next_column, theta_index] if cell_gap
-                    else theta_boundaries[next_column, theta_index + 1]
+                    theta_boundaries[next_column, theta_index + 1]
+                    - (0.5 * theta_gap if cell_gap and is_segment_edge(
+                        theta_boundaries[next_column, theta_index + 1] % (2.0 * np.pi),
+                        theta_segment_boundaries, True
+                    ) else 0.0)
                 )
-                cell_phi_low = phi_low[column] if cell_gap else phi[column]
-                cell_phi_high = upper_phi[column] if cell_gap else upper_phi[column]
+                cell_phi_low = phi[column] + (
+                    0.5 * phi_gap if cell_gap and is_segment_edge(
+                        phi[column], phi_segment_boundaries
+                    ) else 0.0
+                )
+                cell_phi_high = next_phi - (
+                    0.5 * phi_gap if cell_gap and is_segment_edge(
+                        next_phi % (2.0 * np.pi), phi_segment_boundaries, full_angle
+                    ) else 0.0
+                )
+                if cell_theta_high <= cell_theta_low or next_theta_high <= next_theta_low:
+                    raise ValueError("segments_gap is too large for the segment cell width")
+                if cell_phi_high <= cell_phi_low:
+                    raise ValueError("segments_gap is too large for the segment cell width")
                 corners = (
                     (cell_theta_low, cell_phi_low),
                     (cell_theta_high, cell_phi_low),
@@ -1018,12 +1109,14 @@ def _mesh_tetrahedra_columnwise_with_gaps(
                 )
                 indices = []
                 for theta_value, phi_value in corners:
-                    indices.append(len(points))
-                    points.append((s_values[interval], theta_value, phi_value))
+                    indices.append(point_index(
+                        s_values[interval], theta_value, phi_value
+                    ))
                 upper_indices = []
                 for theta_value, phi_value in corners:
-                    upper_indices.append(len(points))
-                    points.append((s_values[interval + 1], theta_value, phi_value))
+                    upper_indices.append(point_index(
+                        s_values[interval + 1], theta_value, phi_value
+                    ))
                 interval_points[(column, theta_index)] = (indices, upper_indices)
                 if interval == 0:
                     # The axis wedges use the first non-axis radial surface.
@@ -1152,6 +1245,61 @@ def _validate_segmentation(layer_names, poloidal_segments, toroidal_segments,
             + ", ".join(map(str, sorted(unknown)))
         )
     return int(poloidal_segments), int(toroidal_segments)
+
+
+def _merge_segment_boundaries(base_grid, start, end, segment_count, periodic):
+    """Insert requested segment boundaries into an existing angular grid."""
+    base_grid = np.asarray(base_grid, dtype=float)
+    segment_grid = np.linspace(
+        start, end, segment_count if periodic else segment_count + 1,
+        endpoint=not periodic,
+    )
+    merged = np.sort(np.concatenate((base_grid, segment_grid)))
+    merged = merged[np.concatenate(([True], np.diff(merged) > 1e-12))]
+    return merged
+
+
+def _angular_segment_ids(theta_grid, phi_grid, poloidal_segments,
+                         toroidal_segments, full_angle):
+    """Return a poloidal/toroidal segment id for each angular mesh cell."""
+    theta_grid = np.asarray(theta_grid, dtype=float)
+    phi_grid = np.asarray(phi_grid, dtype=float)
+    n_theta = len(theta_grid) if theta_grid.ndim == 1 else theta_grid.shape[-1] - 1
+    n_phi_cells = len(phi_grid) if full_angle else len(phi_grid) - 1
+    phi_next = np.roll(phi_grid, -1) if full_angle else phi_grid[1:]
+    if full_angle:
+        phi_next = phi_next.copy()
+        phi_next[-1] += 2.0 * np.pi
+    phi_centres = 0.5 * (phi_grid[:n_phi_cells] + phi_next)
+    if theta_grid.ndim == 1:
+        theta_next = np.roll(theta_grid, -1)
+        theta_next[-1] += 2.0 * np.pi
+        theta_centres = 0.5 * (theta_grid + theta_next)
+        theta_centres = np.broadcast_to(theta_centres, (n_phi_cells, n_theta))
+    else:
+        theta_centres = 0.5 * (
+            theta_grid[:n_phi_cells, :-1] + theta_grid[:n_phi_cells, 1:]
+        )
+    p_index = np.floor(
+        np.mod(theta_centres, 2.0 * np.pi) / (2.0 * np.pi) * poloidal_segments
+    ).astype(int)
+    toroidal_start = float(phi_grid[0])
+    toroidal_extent = 2.0 * np.pi if full_angle else float(phi_grid[-1] - phi_grid[0])
+    t_index = np.floor(
+        np.mod(phi_centres - toroidal_start, 2.0 * np.pi)
+        / toroidal_extent * toroidal_segments
+    ).astype(int)
+    t_index = np.clip(t_index, 0, toroidal_segments - 1)
+    return (p_index * toroidal_segments + t_index[:, None]).reshape(-1)
+
+
+def _segment_block_names(layer_name, poloidal_segments, toroidal_segments):
+    return {
+        (p_index - 1) * toroidal_segments + t_index - 1:
+        f"{layer_name}_p{p_index}_t{t_index}"
+        for p_index in range(1, poloidal_segments + 1)
+        for t_index in range(1, toroidal_segments + 1)
+    }
 
 
 def _refine_angular_grid(values, segments, periodic):
@@ -1327,6 +1475,7 @@ def _mesh_tetrahedral_divertors(
     toroidal_segments=1,
     segmentation_layers=None,
     segments_gap=0.0,
+    enable_individual_segment=False,
 ):
     """Replace blanket cells in divertor footprints with tetrahedral cells.
 
@@ -1355,12 +1504,15 @@ def _mesh_tetrahedral_divertors(
     else:
         b_start = float(blanket.toroidal_extent.start)
         b_end = float(blanket.toroidal_extent.end)
-        if full_angle:
-            phi_grid = np.linspace(b_start, b_end, toroidal_segments, endpoint=False)
-        else:
-            phi_grid = np.linspace(b_start, b_end, toroidal_segments + 1)
+        phi_grid = _merge_segment_boundaries(
+            divertor_phi, b_start, b_end, toroidal_segments, full_angle
+        )
+        # Preserve the column-specific divertor trajectories. Flattening all
+        # columns here and broadcasting their union moves the divertor cuts
+        # to angles that are not the local footprint boundaries and can
+        # assign large wedges of blanket to divertor materials.
         theta_grid = _columnwise_theta_boundaries(
-            phi_grid, poloidal_segments, expanded
+            phi_grid, blanket.n_theta, expanded, poloidal_segments
         )
     angular_gap_mask = None
     columnwise_theta_gap = 0.0
@@ -1508,6 +1660,13 @@ def _mesh_tetrahedral_divertors(
                 flux_surface, jnp.asarray(radial_grid), full_angle,
                 theta_grid, phi_grid, columnwise_theta_gap, columnwise_phi_gap,
                 gap_intervals,
+                np.linspace(0.0, 2.0 * np.pi, poloidal_segments, endpoint=False),
+                np.linspace(
+                    float(blanket.toroidal_extent.start),
+                    float(blanket.toroidal_extent.end),
+                    toroidal_segments if full_angle else toroidal_segments + 1,
+                    endpoint=not full_angle,
+                ),
             )
         else:
             points, connectivity = _mesh_tetrahedra_columnwise(
@@ -1581,10 +1740,21 @@ def _mesh_tetrahedral_divertors(
         ))
         group_material_ids.append(int(original_radial_ids[original_interval]))
 
-    blocks = {name: [] for name in tuple(layer_names) + tuple(divertor_layer_names)}
+    segmented_names = {
+        name: _segment_block_names(name, poloidal_segments, toroidal_segments)
+        for name in segmentation_layers or ()
+    } if enable_individual_segment else {}
+    blocks = {
+        block_name: []
+        for name in tuple(layer_names) + tuple(divertor_layer_names)
+        for block_name in segmented_names.get(name, {None: name}).values()
+    }
     if include_plasma:
         blocks[interior_layer_name] = []
     selected_elements = []
+    angular_segment_ids = _angular_segment_ids(
+        theta_grid, phi_grid, poloidal_segments, toroidal_segments, full_angle
+    ) if enable_individual_segment else None
     segmented_material_ids = {
         tuple(layer_names).index(name) + 1
         for name in segmentation_layers or ()
@@ -1597,6 +1767,23 @@ def _mesh_tetrahedral_divertors(
         first_index = len(selected_elements)
         selected_elements.extend(element_indices.tolist())
         blocks[name].extend(range(first_index, first_index + len(element_indices)))
+
+    def append_blanket_block(material_id, element_indices, cell_mask):
+        name = layer_names[material_id - 1]
+        segment_names = segmented_names.get(name)
+        if segment_names is None:
+            append_block(name, element_indices[np.repeat(cell_mask, 6)])
+            return
+        selected_cells = np.flatnonzero(cell_mask)
+        for segment_id, block_name in segment_names.items():
+            segment_cells = selected_cells[
+                angular_segment_ids[selected_cells] == segment_id
+            ]
+            if len(segment_cells):
+                append_block(
+                    block_name,
+                    element_indices.reshape(-1, 6)[segment_cells].reshape(-1),
+                )
 
     group_offsets = [0, n_axis_tets]
     for _ in range(n_regular_groups):
@@ -1621,9 +1808,9 @@ def _mesh_tetrahedral_divertors(
             if include_plasma:
                 append_block(interior_layer_name, element_indices[blanket_tet_mask])
         else:
-            append_block(
-                layer_names[material_id - 1],
-                element_indices[blanket_tet_mask],
+            append_blanket_block(
+                material_id, element_indices,
+                blanket_tet_mask.reshape(-1, 6)[:, 0],
             )
 
         for divertor, mask, interfaces in zip(
@@ -1664,6 +1851,7 @@ def mesh_tetrahedral_blanket_transformed_axis(
     toroidal_segments: int = 1,
     segmentation_layers=None,
     segments_gap: float = 0.0,
+    enable_individual_segment: bool = False,
 ):
     '''
     Create a blanket mesh using structured tetrahedral meshing. It assumes that the flux surface is already transformed such that s = 1.0 corresponds to the innermost layer of the blanket, s = 2.0 to the first external layer, etc.
@@ -1681,19 +1869,27 @@ def mesh_tetrahedral_blanket_transformed_axis(
         The power to which the radial coordinate s is raised when sampling.
         Higher values lead to more points near the inner layers.
     poloidal_segments : int, optional
-        Number of subdivisions applied to every base poloidal cell when
-        segmentation is enabled. Defaults to 1.
+        Number of poloidal segment intervals over the blanket extent. The
+        segment boundaries are inserted into the base blanket grid, retaining
+        its angular sampling. Defaults to 1.
     toroidal_segments : int, optional
-        Number of subdivisions applied to every base toroidal cell when
-        segmentation is enabled. Defaults to 1.
+        Number of toroidal segment intervals over the blanket extent. The
+        segment boundaries are inserted into the base blanket grid, retaining
+        its angular sampling. Defaults to 1.
     segmentation_layers : sequence of str, optional
         Blanket layer names for which angular segmentation is requested.
-        A shared refined angular grid is used so selected layers remain
-        aligned and conformal. Defaults to ``None`` (no segmentation).
+        Segment boundaries are included in the shared angular grid so selected
+        layers remain aligned and conformal. Defaults to ``None``.
     segments_gap : float, optional
         Physical gap between neighboring angular segment cells, in cm.
         Gap cells are omitted only from the layers listed in
         ``segmentation_layers``. Defaults to 0.
+    enable_individual_segment : bool, optional
+        Return each angular segment of every selected segmentation layer as
+        a separate named block when ``return_blocks=True``. Names use the form
+        ``<layer>_p<P>_t<T>`` (one-based poloidal and toroidal indices). This
+        option requires ``return_blocks=True`` and non-empty
+        ``segmentation_layers``. Defaults to False.
     include_divertors : bool, optional
         If true and ``blanket.divertors`` is non-empty, replace tetrahedra in
         the divertor footprints with tetrahedra spanning the divertor layers.
@@ -1736,6 +1932,14 @@ def mesh_tetrahedral_blanket_transformed_axis(
         )
     if include_coils and not return_blocks:
         raise ValueError("return_blocks=True is required when include_coils=True")
+    if enable_individual_segment and not return_blocks:
+        raise ValueError(
+            "return_blocks=True is required when enable_individual_segment=True"
+        )
+    if enable_individual_segment and not segmentation_layers:
+        raise ValueError(
+            "segmentation_layers must be provided when enable_individual_segment=True"
+        )
 
     poloidal_segments, toroidal_segments = _validate_segmentation(
         layer_names,
@@ -1765,6 +1969,7 @@ def mesh_tetrahedral_blanket_transformed_axis(
             toroidal_segments,
             segmentation_layers,
             segments_gap,
+            enable_individual_segment,
         )
     else:
         s_layers = _compute_s_spacing_transformed_axis(blanket, s_power_sampling)
@@ -1781,12 +1986,23 @@ def mesh_tetrahedral_blanket_transformed_axis(
                 blanket.n_phi,
             )
         else:
-            theta = np.linspace(0.0, 2 * np.pi, poloidal_segments, endpoint=False)
-            phi = np.linspace(
+            # Keep every base blanket cell and insert requested segment
+            # boundaries without coarsening the shape mesh.
+            theta = _merge_segment_boundaries(
+                np.linspace(0.0, 2 * np.pi, blanket.n_theta, endpoint=False),
+                0.0, 2 * np.pi, poloidal_segments, True,
+            )
+            phi = _merge_segment_boundaries(
+                np.linspace(
+                    blanket.toroidal_extent.start,
+                    blanket.toroidal_extent.end,
+                    blanket.n_phi if blanket.toroidal_extent.full_angle() else blanket.n_phi + 1,
+                    endpoint=not blanket.toroidal_extent.full_angle(),
+                ),
                 blanket.toroidal_extent.start,
                 blanket.toroidal_extent.end,
-                toroidal_segments if blanket.toroidal_extent.full_angle() else toroidal_segments + 1,
-                endpoint=not blanket.toroidal_extent.full_angle(),
+                toroidal_segments,
+                bool(blanket.toroidal_extent.full_angle()),
             )
             if segments_gap:
                 reference_s = float(s_layers[-1])
@@ -1797,7 +2013,7 @@ def mesh_tetrahedral_blanket_transformed_axis(
                     flux_surface, reference_s, phi, "phi", segments_gap
                 )
                 theta, theta_gaps = _segmented_grid_with_boundaries(
-                    np.asarray([0.0]), poloidal_segments, True, theta_gap
+                    np.asarray([0.0]), poloidal_segments, True, theta_gap,
                 )
                 phi_boundaries = (
                     np.asarray([blanket.toroidal_extent.start])
@@ -1806,7 +2022,7 @@ def mesh_tetrahedral_blanket_transformed_axis(
                 )
                 phi, phi_gaps = _segmented_grid_with_boundaries(
                     phi_boundaries, toroidal_segments,
-                    bool(blanket.toroidal_extent.full_angle()), phi_gap
+                    bool(blanket.toroidal_extent.full_angle()), phi_gap,
                 )
                 angular_gap_mask = np.logical_not(
                     np.logical_or(phi_gaps[:, None], theta_gaps[None, :])
@@ -1827,6 +2043,23 @@ def mesh_tetrahedral_blanket_transformed_axis(
             layer_names_for_segmentation.index(name) + 1
             for name in segmentation_layers or ()
         }
+        segment_element_ids = None
+        if enable_individual_segment:
+            angular_segment_ids = _angular_segment_ids(
+                theta, phi, poloidal_segments, toroidal_segments,
+                bool(blanket.toroidal_extent.full_angle()),
+            )
+            radial_material_ids = np.repeat(
+                np.arange(blanket.n_physical_layers),
+                np.asarray(blanket.resolution_layers),
+            )
+            segment_element_ids = np.concatenate([
+                np.repeat(
+                    angular_segment_ids,
+                    3 if radial_index == 0 else 6,
+                )
+                for radial_index in range(len(radial_material_ids))
+            ])
         if angular_gap_mask is not None:
             n_angular_cells = len(angular_gap_mask)
             radial_material_ids = np.repeat(
@@ -1850,6 +2083,8 @@ def mesh_tetrahedral_blanket_transformed_axis(
             ])
             mesh = (mesh[0], mesh[1][tet_keep])
             layer_ids = layer_ids[tet_keep]
+            if segment_element_ids is not None:
+                segment_element_ids = segment_element_ids[tet_keep]
         if include_plasma:
             if return_blocks:
                 if angular_gap_mask is not None:
@@ -1872,10 +2107,18 @@ def mesh_tetrahedral_blanket_transformed_axis(
                     blocks[interior_layer_name] = np.flatnonzero(
                         layer_ids == 0
                     ).tolist()
-                for layer_index, name in enumerate(layer_names or ()):
-                    blocks[name] = np.flatnonzero(
-                        layer_ids == layer_index + 1
-                    ).tolist()
+                for layer_index, name in enumerate(layer_names_for_segmentation):
+                    material_mask = layer_ids == layer_index + 1
+                    names = (
+                        _segment_block_names(name, poloidal_segments, toroidal_segments)
+                        if enable_individual_segment and name in (segmentation_layers or ())
+                        else {None: name}
+                    )
+                    for segment_id, block_name in names.items():
+                        mask = material_mask
+                        if segment_id is not None:
+                            mask = mask & (segment_element_ids == segment_id)
+                        blocks[block_name] = np.flatnonzero(mask).tolist()
                 result = (mesh, blocks)
             else:
                 result = mesh
@@ -1896,10 +2139,21 @@ def mesh_tetrahedral_blanket_transformed_axis(
             filtered_mesh = (mesh[0], mesh[1][keep])
             if return_blocks:
                 filtered_ids = layer_ids[keep]
-                blocks = {
-                    name: np.flatnonzero(filtered_ids == layer_index + 1).tolist()
-                    for layer_index, name in enumerate(layer_names or ())
-                }
+                if segment_element_ids is not None:
+                    segment_element_ids = segment_element_ids[keep]
+                blocks = {}
+                for layer_index, name in enumerate(layer_names_for_segmentation):
+                    material_mask = filtered_ids == layer_index + 1
+                    names = (
+                        _segment_block_names(name, poloidal_segments, toroidal_segments)
+                        if enable_individual_segment and name in (segmentation_layers or ())
+                        else {None: name}
+                    )
+                    for segment_id, block_name in names.items():
+                        mask = material_mask
+                        if segment_id is not None:
+                            mask = mask & (segment_element_ids == segment_id)
+                        blocks[block_name] = np.flatnonzero(mask).tolist()
                 result = (filtered_mesh, blocks)
             else:
                 result = filtered_mesh

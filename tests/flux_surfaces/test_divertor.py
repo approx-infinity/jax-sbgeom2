@@ -9,6 +9,9 @@ from jax_sbgeom.interfaces.blanket_creation import (
     _divertor_angular_grids,
     _tetrahedral_angular_cell_mask,
     _mesh_tetrahedral_divertors,
+    _columnwise_theta_boundaries,
+    _mesh_tetrahedra_columnwise_with_gaps,
+    mesh_tetrahedral_blanket_transformed_axis,
 )
 
 
@@ -30,6 +33,16 @@ class _UnequalSpacingSurface(_PlanarSurface):
         interface_z = jnp.array([0.0, 0.025, 0.525, 0.725, 0.785, 0.985, 1.045])
         z = jnp.interp(s, interface_s, interface_z)
         return jnp.stack((theta, phi, z + jnp.zeros_like(theta)), axis=-1)
+
+
+class _PeriodicSurface:
+    """Simple periodic surface for checking shared mesh vertex indices."""
+
+    def cartesian_position(self, s, theta, phi):
+        radius = jnp.where(s == 0.0, 0.0, s)
+        return jnp.stack(
+            (radius * jnp.cos(theta), radius * jnp.sin(theta), phi), axis=-1
+        )
 
 
 def _assert_watertight(faces):
@@ -183,6 +196,57 @@ def test_slanted_tetrahedral_footprint_keeps_angular_cells_conformal():
     assert np.all(reshaped == reshaped[..., :1])
 
 
+def test_columnwise_theta_boundaries_follow_slanted_divertor_edges():
+    divertor = Divertor(
+        poloidal_start=0.4,
+        poloidal_extent=0.6,
+        toroidal_start=0.0,
+        toroidal_extent=1.0,
+        layer_names=("Armor",),
+        thicknesses=(0.1,),
+        poloidal_end=1.2,
+    )
+    phi = np.array([0.0, 0.5, 1.0, 1.5])
+
+    boundaries = _columnwise_theta_boundaries(phi, 16, (divertor,), 2)
+
+    assert boundaries.shape == (len(phi), 17)
+    # The moving lower edge is represented independently in active columns.
+    assert not np.allclose(boundaries[0], boundaries[1])
+    assert not np.allclose(boundaries[1], boundaries[2])
+    # The poloidal sector cut remains present in every column.
+    np.testing.assert_allclose(boundaries[:, 8], np.pi)
+    # Once outside the divertor toroidal range, the base grid is restored.
+    np.testing.assert_allclose(boundaries[3], np.linspace(0.0, 2 * np.pi, 17))
+
+
+def test_gap_mesh_reuses_vertices_where_adjacent_cells_touch():
+    theta = np.linspace(0.0, 2 * np.pi, 5)
+    phi = np.array([0.0, 0.5, 1.0])
+    theta_boundaries = np.broadcast_to(theta, (len(phi), len(theta))).copy()
+    # Exercise the gap-mesh code path while selecting no cells for physical
+    # gaps. Coincident coordinates must be represented by the same node index.
+    gap_intervals = np.zeros((2, len(phi) - 1, len(theta) - 1), dtype=bool)
+
+    points, tetrahedra = _mesh_tetrahedra_columnwise_with_gaps(
+        _PeriodicSurface(),
+        s_layers=np.array([1.0, 2.0, 3.0]),
+        full_angle=False,
+        theta_boundaries=theta_boundaries,
+        phi=phi,
+        theta_gap=0.02,
+        phi_gap=0.02,
+        gap_intervals=gap_intervals,
+    )
+
+    points = np.asarray(points)
+    tetrahedra = np.asarray(tetrahedra)
+    assert tetrahedra.size
+    # Duplicate coordinates with different node IDs create unpaired DAGMC
+    # faces; the coordinate-key cache should leave no duplicate vertices.
+    assert len(np.unique(np.round(points, decimals=12), axis=0)) == len(points)
+
+
 def test_tetrahedral_divertor_interface_shares_faces_with_blanket():
     divertor = Divertor(
         poloidal_start=0.2,
@@ -223,3 +287,87 @@ def test_tetrahedral_divertor_interface_shares_faces_with_blanket():
         owners & blanket_blocks and owners & divertor_blocks
         for owners in face_blocks.values()
     )
+
+
+def test_individual_segment_blocks_partition_regular_blanket_mesh():
+    blanket = LayeredDiscreteBlanketPlasmaTransformed(
+        n_theta=8,
+        n_phi=8,
+        resolution_layers=(2, 2, 2),
+        toroidal_extent=ToroidalExtent(0.0, 1.0),
+        divertors=(),
+    )
+    common = dict(
+        flux_surface=_PlanarSurface(),
+        blanket=blanket,
+        s_power_sampling=2,
+        include_plasma=False,
+        layer_names=("Inner", "Outer"),
+        poloidal_segments=2,
+        toroidal_segments=2,
+        segmentation_layers=("Inner", "Outer"),
+        return_blocks=True,
+    )
+
+    (default_points, default_tets), default_blocks = (
+        mesh_tetrahedral_blanket_transformed_axis(**common)
+    )
+    (segment_points, segment_tets), segment_blocks = (
+        mesh_tetrahedral_blanket_transformed_axis(
+            **common, enable_individual_segment=True
+        )
+    )
+
+    assert set(default_blocks) == {"Inner", "Outer"}
+    assert set(segment_blocks) == {
+        f"{layer}_p{p}_t{t}"
+        for layer in ("Inner", "Outer")
+        for p in (1, 2)
+        for t in (1, 2)
+    }
+    np.testing.assert_array_equal(default_points, segment_points)
+    np.testing.assert_array_equal(default_tets, segment_tets)
+    block_indices = np.concatenate([np.asarray(v) for v in segment_blocks.values()])
+    np.testing.assert_array_equal(np.sort(block_indices), np.arange(len(segment_tets)))
+    assert all(segment_blocks[name] for name in segment_blocks)
+
+
+def test_individual_segment_blocks_work_with_divertor_mesh():
+    divertor = Divertor(
+        poloidal_start=0.2,
+        poloidal_extent=0.5,
+        toroidal_start=0.1,
+        toroidal_extent=0.4,
+        layer_names=("Armor",),
+        thicknesses=(0.2,),
+    )
+    blanket = LayeredDiscreteBlanketPlasmaTransformed(
+        n_theta=8,
+        n_phi=8,
+        resolution_layers=(2, 2, 2),
+        toroidal_extent=ToroidalExtent(0.0, 1.0),
+        divertors=(divertor,),
+    )
+
+    (points, tets), blocks = mesh_tetrahedral_blanket_transformed_axis(
+        _PlanarSurface(),
+        blanket,
+        s_power_sampling=2,
+        include_divertors=True,
+        include_plasma=False,
+        layer_names=("Inner", "Outer"),
+        divertor_layer_names=("Armor",),
+        poloidal_segments=2,
+        toroidal_segments=2,
+        segmentation_layers=("Inner", "Outer"),
+        enable_individual_segment=True,
+        return_blocks=True,
+    )
+
+    assert all(f"{layer}_p{p}_t{t}" in blocks
+               for layer in ("Inner", "Outer")
+               for p in (1, 2) for t in (1, 2))
+    assert "Armor" in blocks
+    block_indices = np.concatenate([np.asarray(v) for v in blocks.values()])
+    np.testing.assert_array_equal(np.sort(block_indices), np.arange(len(tets)))
+    assert np.asarray(points).ndim == 2
