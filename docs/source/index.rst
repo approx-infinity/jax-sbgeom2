@@ -61,6 +61,7 @@ The examples require some VMEC data. Due to copyright, they are not shipped with
    
    flux_surfaces.rst
    coils.rst
+   theory.rst
    examples.rst
    api_reference.rst   
 
