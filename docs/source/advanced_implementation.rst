@@ -20,7 +20,7 @@ Most workflows can be understood in four layers:
 
 #. **Representation:** store a surface, curve, coefficient family, or mesh
    using arrays and settings.
-#. **Evaluation:** map parameters such as \((s,\theta,\phi)\) or \(s\) to
+#. **Evaluation:** map parameters such as :math:`(s,\theta,\phi)` or :math:`s` to
    physical positions.
 #. **Geometric operations:** compute derivatives, normals, curvature,
    interpolation, offsets, integrals, or connectivity.
@@ -43,12 +43,12 @@ the mode limits and field-period count, explicit mode vectors, and
 coefficient arrays such as ``Rmnc`` and ``Zmns``. A constructor can create
 objects from arrays or read VMEC-type HDF5 data. The mode vectors are
 important: a coefficient is meaningful only together with its paired
-\((m,n)\) mode and the phase convention.
+:math:`(m,n)` mode and the phase convention.
 
 The direct geometric calculation follows Chapter 6. It sums the radial
 cosine and vertical sine series, forms the cylindrical representation
-\((R,Z,\phi)\), and converts it to Cartesian coordinates
-\((R\cos\phi,R\sin\phi,Z)\). This is the representation-to-position map.
+:math:`(R,Z,\phi)`, and converts it to Cartesian coordinates
+:math:`(R\cos\phi,R\sin\phi,Z)`. This is the representation-to-position map.
 When a family contains multiple supplied surfaces, the interpolated
 evaluator interpolates coefficient values in the radial-like argument and
 then evaluates the angular series. As Chapters 7 and 8 explain, that
@@ -66,7 +66,7 @@ Derivatives, normals, and curvature
 
 Surface derivatives are built from the Cartesian position map. The base
 surface implementation uses JAX differentiation utilities to obtain
-\(\mathbf{x}_\theta\) and \(\mathbf{x}_\phi\); it then forms an oriented
+:math:`\mathbf{x}_\theta` and :math:`\mathbf{x}_\phi`; it then forms an oriented
 cross product for the normal direction. Curvature routines also use second
 derivatives and the first and second fundamental forms. Chapter 14 explains
 what automatic differentiation provides and why a small cross product or
@@ -216,7 +216,7 @@ Consider building a tetrahedral mesh from a VMEC-like surface family:
    mode ordering, field-period count, and which rows are present.
 #. **Choose labels:** select the radial-like layer values and establish
    whether they mean row fractions or normalized flux coordinates.
-#. **Evaluate positions:** at each selected \((s,\theta,\phi)\), evaluate
+#. **Evaluate positions:** at each selected :math:`(s,\theta,\phi)`, evaluate
    the Fourier series and convert cylindrical coordinates to Cartesian.
 #. **Choose extent and grids:** select angular resolution and toroidal
    sector. Endpoint conventions determine whether seams are wrapped or left

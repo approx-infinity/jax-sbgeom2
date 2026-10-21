@@ -17,19 +17,19 @@ surfaces solve an equilibrium model.
 Magnetic fields and flux surfaces
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The magnetic field at a point is a vector \(\mathbf{B}\). A field line is a
-curve whose tangent points along the field. If \(\mathbf{x}(\lambda)\) is
-parameterized by any increasing parameter \(\lambda\), a field line obeys
+The magnetic field at a point is a vector :math:`\mathbf{B}`. A field line is a
+curve whose tangent points along the field. If :math:`\mathbf{x}(\lambda)` is
+parameterized by any increasing parameter :math:`\lambda`, a field line obeys
 
 .. math::
 
    \frac{d\mathbf{x}}{d\lambda}
       = c(\lambda)\,\mathbf{B}(\mathbf{x}(\lambda)),
 
-where the nonzero scalar \(c\) changes only the speed at which the curve is
+where the nonzero scalar :math:`c` changes only the speed at which the curve is
 traversed, not its geometric path. A magnetic surface is a surface that field
-lines do not cross. If the surface is a level set of a scalar label \(\psi\),
-then its normal is parallel to \(\nabla\psi\), and tangency of the field
+lines do not cross. If the surface is a level set of a scalar label :math:`\psi`,
+then its normal is parallel to :math:`\nabla\psi`, and tangency of the field
 means
 
 .. math::
@@ -37,7 +37,7 @@ means
    \mathbf{B}\cdot\nabla\psi=0.
 
 This equation says that moving along the field does not change the surface
-label. A **nested family** is a set of such surfaces ordered by \(\psi\),
+label. A **nested family** is a set of such surfaces ordered by :math:`\psi`,
 with one surface inside another and no intersections between neighboring
 surfaces. Nested surfaces are a property of the equilibrium being
 represented; they are not guaranteed merely by writing each surface as a
@@ -52,7 +52,7 @@ forces balance. One common form of the force-balance equation is
    \qquad
    \mathbf{J}=\frac{1}{\mu_0}\nabla\times\mathbf{B},
 
-where \(p\) is pressure, \(\mathbf{J}\) is current density, and \(\mu_0\)
+where :math:`p` is pressure, :math:`\mathbf{J}` is current density, and :math:`\mu_0`
 is the vacuum permeability in SI units. Equilibrium solvers impose physical
 equations and constraints to determine field and surface data. The geometry
 library can consume geometric output from such a calculation, but evaluating
@@ -61,9 +61,9 @@ the surface map is not itself a solution of force balance.
 What a flux label measures
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The symbol \(\psi\) often denotes magnetic flux through a surface bounded
+The symbol :math:`\psi` often denotes magnetic flux through a surface bounded
 by a closed curve, but conventions differ: some authors use toroidal flux,
-some use poloidal flux, and factors such as \(2\pi\) may be included or
+some use poloidal flux, and factors such as :math:`2\pi` may be included or
 omitted. Flux has physical units of webers in SI. A normalized label may be
 formed from a flux value and a reference or boundary value, making it
 dimensionless. A radial-like coordinate may then be defined as the square
@@ -72,19 +72,19 @@ approximately like a minor-radius coordinate. These relationships depend on
 the equilibrium convention and should be verified in the file or its
 documentation.
 
-The project API describes its surface argument \(s\) as a “surface index or
+The project API describes its surface argument :math:`s` as a “surface index or
 normalized flux label.” Those interpretations are not interchangeable
-without context. If \(s\) is an array row or an index mapped onto the stored
-surfaces, equal steps in \(s\) mean equal index spacing. They do not imply
+without context. If :math:`s` is an array row or an index mapped onto the stored
+surfaces, equal steps in :math:`s` mean equal index spacing. They do not imply
 equal physical distance, equal flux increments, or equal enclosed-volume
-increments. If \(s\) is a normalized flux coordinate, its physical meaning
-comes from the source equilibrium's definition. The project uses \(s\) to
+increments. If :math:`s` is a normalized flux coordinate, its physical meaning
+comes from the source equilibrium's definition. The project uses :math:`s` to
 select or interpolate geometry; users must know which interpretation their
 particular object and data provide.
 
-Even when \(s\) is dimensionless, it is not necessarily a geometric radius.
-The physical distance between surfaces \(s\) and \(s+ds\) depends on the
-derivative of the embedding with respect to \(s\) and varies with angle.
+Even when :math:`s` is dimensionless, it is not necessarily a geometric radius.
+The physical distance between surfaces :math:`s` and :math:`s+ds` depends on the
+derivative of the embedding with respect to :math:`s` and varies with angle.
 Likewise, doubling a flux label does not generally double the physical
 minor radius. Use the coordinate map or an explicit radial definition when a
 physical distance is needed.
@@ -111,12 +111,12 @@ rotational transform or safety factor, depend on the magnetic field and the
 coordinate convention. They cannot be inferred from surface points alone.
 
 The project evaluates the VMEC-like cylindrical representation described in
-Chapter 6 and uses a field-period count \(N_{fp}\). In that convention the
+Chapter 6 and uses a field-period count :math:`N_{fp}`. In that convention the
 toroidal angle has a fundamental field-period interval commonly
-\(0\le\phi<2\pi/N_{fp}\), while the toroidal mode phase includes the
-corresponding \(N_{fp}\) factor. A full device consists of repeated field
+:math:`0\le\phi<2\pi/N_{fp}`, while the toroidal mode phase includes the
+corresponding :math:`N_{fp}` factor. A full device consists of repeated field
 periods when the equilibrium has that symmetry. Confusing a single field
-period with the full \(2\pi\) toroidal range can produce a geometry that is
+period with the full :math:`2\pi` toroidal range can produce a geometry that is
 too short, a duplicated sector, or an incorrect integration factor.
 
 The magnetic axis and the coordinate origin
@@ -130,8 +130,8 @@ the poloidal angle has no unique physical meaning: every angle can collapse
 to the same limiting location on a cross-section.
 
 This produces a coordinate singularity. For a full coordinate map
-\(\mathbf{x}(s,\theta,\phi)\), one tangent direction associated with
-changing \(\theta\) can vanish as the minor radius tends to zero. The
+:math:`\mathbf{x}(s,\theta,\phi)`, one tangent direction associated with
+changing :math:`\theta` can vanish as the minor radius tends to zero. The
 three-dimensional coordinate Jacobian then becomes zero or ill-conditioned.
 This does not imply that the magnetic axis curve is physically singular; it
 means these coordinates are not a regular chart at the axis. A fixed
@@ -188,7 +188,7 @@ increased sampling resolution. A positive local area element alone does
 not prove that distinct surfaces do not intersect globally.
 
 The family can be interpreted as a three-coordinate map
-\(\mathbf{x}(s,\theta,\phi)\). Its Jacobian determinant describes local
+:math:`\mathbf{x}(s,\theta,\phi)`. Its Jacobian determinant describes local
 volume change from coordinate increments to physical volume. If this
 determinant vanishes, the coordinate map locally collapses a direction;
 if its sign changes, orientation or radial ordering may have reversed. Near
@@ -203,15 +203,15 @@ Geometry representation versus equilibrium solution
 A Fourier surface representation provides a map from parameters to
 positions. With enough coefficients, it can also provide derivatives,
 normals, curvature, area, and volume. These are geometric consequences of
-the represented map. They do not determine the magnetic field \(\mathbf{B}\),
-pressure \(p\), current density \(\mathbf{J}\), or field-line behavior
+the represented map. They do not determine the magnetic field :math:`\mathbf{B}`,
+pressure :math:`p`, current density :math:`\mathbf{J}`, or field-line behavior
 unless those quantities are separately supplied or calculated from an
 equilibrium model.
 
 This separation leads to several useful statements:
 
 * A smooth nested set of surfaces is not, by itself, proof that
-  \(\mathbf{B}\cdot\nabla\psi=0\) for a particular supplied field.
+  :math:`\mathbf{B}\cdot\nabla\psi=0` for a particular supplied field.
 * A surface can be evaluated and meshed without solving the equilibrium
   force-balance equations.
 * A high-quality geometric mesh does not establish that its source
@@ -228,11 +228,11 @@ convergence. These are related but distinct validation tasks.
 Worked interpretation of a surface family
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Imagine a file containing \(N_s\) rows of Fourier coefficients. Each row
+Imagine a file containing :math:`N_s` rows of Fourier coefficients. Each row
 provides coefficient families for one surface and shares a mode table
-\((m_i,n_i)\). At a selected row \(j\), evaluating the angular series
+:math:`(m_i,n_i)`. At a selected row :math:`j`, evaluating the angular series
 produces one toroidal surface. If an API call instead accepts a real value
-\(s\) between rows, the implementation may interpolate coefficients or
+:math:`s` between rows, the implementation may interpolate coefficients or
 other data between neighboring rows. The meaning of that interpolated
 surface depends on the interpolation rule; it is not automatically a new
 equilibrium solution.
@@ -332,7 +332,7 @@ A flux surface is a surface tangent to the magnetic field, expressible as a
 level set whose label is constant along field lines. A nested family is
 ordered around a magnetic axis, but a generic collection of Fourier surfaces
 does not automatically satisfy equilibrium physics or remain nested. The
-radial-like argument \(s\) may mean an array index or a normalized flux
+radial-like argument :math:`s` may mean an array index or a normalized flux
 label, and neither should be mistaken for physical distance without a
 defined mapping. Angular coordinates can become singular at the magnetic
 axis, while the LCFS must be identified from equilibrium context rather
@@ -363,7 +363,7 @@ interpreting its output.
 Interpolation as an approximation problem
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Suppose a quantity \(f(s)\) is known at labels \(s_0,s_1,\ldots,s_{N-1}\).
+Suppose a quantity :math:`f(s)` is known at labels :math:`s_0,s_1,\ldots,s_{N-1}`.
 Interpolation constructs a function between those known values. It is
 constrained to reproduce the supplied samples (for an interpolant), but
 many different functions pass through the same finite data. The chosen
@@ -381,7 +381,7 @@ the intended meaning and downstream operation.
 Piecewise-linear interpolation between surfaces
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-For two samples \(f_0=f(s_0)\) and \(f_1=f(s_1)\), define
+For two samples :math:`f_0=f(s_0)` and :math:`f_1=f(s_1)`, define
 
 .. math::
 
@@ -394,8 +394,8 @@ Linear interpolation is
    f(s)=(1-\lambda)f_0+\lambda f_1,
    \qquad s_0\le s\le s_1.
 
-For \(0\le\lambda\le1\), the result is a convex combination: it lies
-between the endpoint values for scalar data. If \(s\) is outside the
+For :math:`0\le\lambda\le1`, the result is a convex combination: it lies
+between the endpoint values for scalar data. If :math:`s` is outside the
 interval, the same formula becomes extrapolation and can move beyond both
 values. Extrapolation is more sensitive because the weights are no longer
 both between zero and one.
@@ -451,7 +451,7 @@ nearest point or preserve an intrinsic correspondence. A bad correspondence
 can twist or pinch intermediate surfaces even when both endpoints are valid.
 
 For example, if one endpoint surface is shifted in poloidal phase relative
-to another but both are sampled using the same numerical \(\theta\),
+to another but both are sampled using the same numerical :math:`\theta`,
 pointwise blending pairs points that may not represent corresponding
 locations. The blend may become artificially small or distorted. Aligning
 the phases first, defining a geometrically meaningful correspondence, or
@@ -463,14 +463,14 @@ Splines and smoothness
 
 Piecewise-linear interpolation is continuous but its slope generally jumps
 at sample locations. In the language of differentiability, it is typically
-\(C^0\) but not \(C^1\): the values match continuously, while the first
+:math:`C^0` but not :math:`C^1`: the values match continuously, while the first
 derivative may not. This is sufficient for some position evaluations but
 can be troublesome when a calculation needs smooth sensitivities or
 curvature in the interpolated direction.
 
 Spline methods use piecewise polynomials and impose conditions at the data
 points to obtain greater smoothness. A cubic spline is often constructed to
-be \(C^2\): the value, first derivative, and second derivative agree at
+be :math:`C^2`: the value, first derivative, and second derivative agree at
 interior knots. Other variants, such as monotone or shape-preserving cubic
 interpolation, trade some smoothness or polynomial behavior to reduce
 overshoot. The exact properties depend on endpoint conditions and the
@@ -496,8 +496,8 @@ the interpolant behaves near the ends.
 Equal-arclength reparameterization
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-For a curve \(\mathbf{x}(\theta)\) with \(\theta\in[0,2\pi)\), its speed
-is \(v(\theta)=\|\mathbf{x}_\theta\|\). Arc length accumulated from the
+For a curve :math:`\mathbf{x}(\theta)` with :math:`\theta\in[0,2\pi)`, its speed
+is :math:`v(\theta)=\|\mathbf{x}_\theta\|`. Arc length accumulated from the
 starting point is
 
 .. math::
@@ -505,14 +505,14 @@ starting point is
    \ell(\theta)=\int_0^\theta v(\eta)\,d\eta,
    \qquad L=\ell(2\pi).
 
-If the curve is regular, \(\ell(\theta)\) is increasing and can be
-inverted. Define a new parameter \(q\in[0,2\pi)\) by requiring
+If the curve is regular, :math:`\ell(\theta)` is increasing and can be
+inverted. Define a new parameter :math:`q\in[0,2\pi)` by requiring
 
 .. math::
 
    \ell(\theta(q))=\frac{L}{2\pi}q.
 
-Then equal increments in \(q\) correspond to equal arc-length increments.
+Then equal increments in :math:`q` correspond to equal arc-length increments.
 The represented geometric curve is unchanged; only the rate at which its
 parameter traverses it changes. By differentiating the defining relation,
 
@@ -525,10 +525,10 @@ new angle advances more slowly; where it moves slowly, the new angle
 advances more quickly. This redistributes sample points to be approximately
 uniform in physical distance.
 
-For a surface cross-section at each fixed toroidal angle \(\phi\), the
-curve is \(\mathbf{x}(s,\theta,\phi)\) with \(s,\phi\) held fixed. Its
-poloidal speed is \(\|\partial\mathbf{x}/\partial\theta\|\), and the
-arc-length map may differ with \(\phi\) and with the surface label \(s\).
+For a surface cross-section at each fixed toroidal angle :math:`\phi`, the
+curve is :math:`\mathbf{x}(s,\theta,\phi)` with :math:`s,\phi` held fixed. Its
+poloidal speed is :math:`\|\partial\mathbf{x}/\partial\theta\|`, and the
+arc-length map may differ with :math:`\phi` and with the surface label :math:`s`.
 Equal-arclength poloidal sampling therefore does not mean equal spacing over
 the entire two-dimensional surface, nor does it equalize spacing between
 neighboring radial surfaces.
@@ -556,7 +556,7 @@ Fourier fitting and projection from samples
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Suppose surface coordinates are known at a finite tensor grid
-\((\theta_i,\phi_j)\). A Fourier transform or least-squares fit can estimate
+:math:`(\theta_i,\phi_j)`. A Fourier transform or least-squares fit can estimate
 coefficients for a selected set of modes. If the samples are uniform over
 the required periodic domain and adequately resolve the retained modes, a
 discrete Fourier transform exploits discrete orthogonality and can recover
@@ -564,19 +564,19 @@ the coefficients efficiently. If the grid is irregular, incomplete, or
 weighted, one typically forms a design matrix whose columns are the chosen
 basis functions and solves a least-squares problem.
 
-In matrix notation, let \(A\) contain the basis functions evaluated at the
-sample points, \(\mathbf{c}\) the unknown coefficients, and
-\(\mathbf{y}\) the sampled data. The fitting problem is
+In matrix notation, let :math:`A` contain the basis functions evaluated at the
+sample points, :math:`\mathbf{c}` the unknown coefficients, and
+:math:`\mathbf{y}` the sampled data. The fitting problem is
 
 .. math::
 
    \min_{\mathbf{c}}\|A\mathbf{c}-\mathbf{y}\|_2^2.
 
-The residual \(A\mathbf{c}-\mathbf{y}\) records mismatch at the sample
+The residual :math:`A\mathbf{c}-\mathbf{y}` records mismatch at the sample
 locations. A small residual does not ensure small error between samples,
 unique coefficients, good derivatives, or a physically valid surface. If
 there are too many coefficients relative to independent samples, the problem
-is underdetermined; if columns of \(A\) are nearly dependent, it is
+is underdetermined; if columns of :math:`A` are nearly dependent, it is
 ill-conditioned. Regularization or mode reduction can stabilize a fit but
 changes the problem by adding assumptions or penalties.
 
@@ -588,13 +588,13 @@ they do not necessarily weight equal physical area. To minimize physical
 surface error, one may need area-based weights or a geometric optimization
 criterion.
 
-The project's Fourier conversion routines sample cylindrical \(R\) and
-\(Z\) on angular grids and transform those samples into the VMEC-like
+The project's Fourier conversion routines sample cylindrical :math:`R` and
+:math:`Z` on angular grids and transform those samples into the VMEC-like
 coefficient convention. The returned mode limits are derived from the
 chosen grid dimensions. This means grid size, endpoint convention, symmetry,
 and coefficient normalization all affect the conversion. A warning is
 issued for some normal-extended surface representations because their
-coordinate assumptions do not match the required \(\phi_{in}=\phi_{out}\)
+coordinate assumptions do not match the required :math:`\phi_{in}=\phi_{out}`
 Fourier form; the transform can then introduce errors. Conversion is a
 projection into the target representation, not a proof that the target
 series exactly represents the source geometry.
@@ -609,12 +609,12 @@ zero. **Zero-padding** adds coefficients that are initially zero. It does
 not create new geometric information or improve the original approximation;
 it only allows later operations to use a larger coefficient container.
 
-The project includes a conversion that copies common \((m,n)\) coefficient
+The project includes a conversion that copies common :math:`(m,n)` coefficient
 entries into a new setting, truncating unavailable modes or filling newly
 introduced modes with zero. This is an index-space conversion, not a refit
 from geometry. Mode identities must be matched correctly, and changes in
 field-period settings need additional care because toroidal mode vectors
-include the field-period scale. A new \(N_{fp}\) is not merely a wider array.
+include the field-period scale. A new :math:`N_{fp}` is not merely a wider array.
 
 If the goal is to approximate the same geometry at a new resolution, one
 should evaluate the original shape on a sufficiently resolved grid and
@@ -626,13 +626,13 @@ to keep or discard those modes.
 Worked example: interpolating a coefficient family
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Suppose a radial-like coordinate has two supplied surfaces, \(s_0=0.4\) and
-\(s_1=0.8\), and a particular coefficient is 2.0 length units on the first
-surface and 3.0 on the second. At \(s=0.6\), the linear weight is
-\(\lambda=(0.6-0.4)/(0.8-0.4)=1/2\), so the interpolated coefficient is
+Suppose a radial-like coordinate has two supplied surfaces, :math:`s_0=0.4` and
+:math:`s_1=0.8`, and a particular coefficient is 2.0 length units on the first
+surface and 3.0 on the second. At :math:`s=0.6`, the linear weight is
+:math:`\lambda=(0.6-0.4)/(0.8-0.4)=1/2`, so the interpolated coefficient is
 2.5 length units. If every coefficient is interpolated with that same
 weight, the intermediate Fourier surface is the pointwise midpoint of the
-endpoint surfaces at each matching \((\theta,\phi)\).
+endpoint surfaces at each matching :math:`(\theta,\phi)`.
 
 This statement does not imply the intermediate surface is halfway between
 them in physical normal distance. The endpoint surfaces may have different
@@ -662,7 +662,7 @@ truncation, angular sampling, and source-data error. Useful checks include:
 
 For a quantitative geometric residual, one might compare corresponding
 Cartesian points with a norm such as
-\(\|\mathbf{x}_{source}-\mathbf{x}_{target}\|\). This measures error only
+:math:`\|\mathbf{x}_{source}-\mathbf{x}_{target}\|`. This measures error only
 for the correspondence used. A nearest-point distance measures a different
 thing and may hide parameterization mismatch or self-intersection. State
 which residual is used, how samples are weighted, and whether the maximum,

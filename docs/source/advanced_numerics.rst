@@ -17,14 +17,14 @@ evidence that a result is trustworthy for its intended use.
 What “error” means
 ^^^^^^^^^^^^^^^^^^
 
-Let \(y\) be the exact quantity defined by a mathematical model and
-\(\widehat{y}\) its computed approximation. The **absolute error** is
+Let :math:`y` be the exact quantity defined by a mathematical model and
+:math:`\widehat{y}` its computed approximation. The **absolute error** is
 
 .. math::
 
    e_{abs}=|\widehat{y}-y|,
 
-and for \(y\ne0\), the **relative error** is
+and for :math:`y\ne0`, the **relative error** is
 
 .. math::
 
@@ -94,9 +94,9 @@ reference. These are related but distinct:
 * A stable algorithm can return a result with large error if its input data
   or model are inaccurate.
 
-For an invertible linear problem \(A\mathbf{x}=\mathbf{b}\), a rough
+For an invertible linear problem :math:`A\mathbf{x}=\mathbf{b}`, a rough
 first-order relationship is that relative error in the solution can be
-amplified by the condition number \(\kappa(A)\) times relative perturbations
+amplified by the condition number :math:`\kappa(A)` times relative perturbations
 in the data. Geometry has analogous cases: near-parallel tangent vectors
 make normals sensitive; nearly flat tetrahedra make inverse element maps
 sensitive; a query close to a filament makes the magnetic field highly
@@ -191,10 +191,10 @@ Convergence studies
 ^^^^^^^^^^^^^^^^^^^
 
 A convergence study asks whether a computed quantity approaches a stable
-limit as a numerical resolution is increased. Let \(Q_h\) denote a result
-computed with characteristic spacing \(h\). For a method with algebraic
-error \(Q_h=Q+C h^p+o(h^p)\), \(p\) is the convergence order. If results
-are available at \(h\) and \(h/2\), an observed order can be estimated by
+limit as a numerical resolution is increased. Let :math:`Q_h` denote a result
+computed with characteristic spacing :math:`h`. For a method with algebraic
+error :math:`Q_h=Q+C h^p+o(h^p)`, :math:`p` is the convergence order. If results
+are available at :math:`h` and :math:`h/2`, an observed order can be estimated by
 
 .. math::
 
@@ -231,7 +231,7 @@ Example: convergence of an integrated surface quantity
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Suppose the area of a Fourier surface is evaluated by a periodic trapezoidal
-rule. Compute \(A_{N_\theta,N_\phi}\) on successively refined angular grids,
+rule. Compute :math:`A_{N_\theta,N_\phi}` on successively refined angular grids,
 keeping the source coefficients fixed. Compare the changes in area and also
 inspect the local area density. If the area stabilizes but a small region's
 area density continues to vary, the global integral may be insensitive to a
@@ -294,10 +294,10 @@ inconsistency without requiring a full reference solution. Examples include:
 
 Sanity checks also include units and expected scale. Surface area should
 scale like length squared and volume like length cubed. If all coordinates
-are scaled by \(c>0\), then area scales by \(c^2\), volume by \(c^3\),
-curve curvature by \(1/c\), and Gaussian curvature by \(1/c^2\). Under the
-filament model, scaling all coil coordinates and query distances by \(c\)
-while keeping current fixed scales magnetic field by \(1/c\). These scaling
+are scaled by :math:`c>0`, then area scales by :math:`c^2`, volume by :math:`c^3`,
+curve curvature by :math:`1/c`, and Gaussian curvature by :math:`1/c^2`. Under the
+filament model, scaling all coil coordinates and query distances by :math:`c`
+while keeping current fixed scales magnetic field by :math:`1/c`. These scaling
 laws are excellent tests for missing factors and inconsistent units.
 
 Verification, validation, and uncertainty
@@ -343,7 +343,7 @@ For iterative refinement, a stopping criterion might require
    |Q_{fine}-Q_{coarse}|\le
       \epsilon_{abs}+\epsilon_{rel}|Q_{fine}|,
 
-where \(\epsilon_{abs}\) and \(\epsilon_{rel}\) are chosen tolerances.
+where :math:`\epsilon_{abs}` and :math:`\epsilon_{rel}` are chosen tolerances.
 This criterion controls the observed difference between two resolutions,
 not necessarily the true error. It should be combined with a convergence
 pattern, independent checks, and adequate local resolution.

@@ -24,7 +24,7 @@ curve is represented by
    \mathbf{x}: I\subseteq\mathbb{R}\to\mathbb{R}^3,
    \qquad t\mapsto\mathbf{x}(t),
 
-where \(I\) is an interval or a periodic parameter domain. A surface is
+where :math:`I` is an interval or a periodic parameter domain. A surface is
 represented by
 
 .. math::
@@ -46,10 +46,10 @@ coordinate singularities can affect calculations even if the image looks
 unchanged.
 
 For a stellarator surface, angular parameters often range over intervals of
-length \(2\pi\), with periodic identification at the interval boundaries.
-The physical point can be written \(\mathbf{x}(s,\theta,\zeta)\), where
-\(s\) selects a member of a surface family and \(\theta,\zeta\) label a
-position on that surface. If \(s\) is fixed, the remaining map has a
+length :math:`2\pi`, with periodic identification at the interval boundaries.
+The physical point can be written :math:`\mathbf{x}(s,\theta,\zeta)`, where
+:math:`s` selects a member of a surface family and :math:`\theta,\zeta` label a
+position on that surface. If :math:`s` is fixed, the remaining map has a
 two-dimensional parameter domain and a three-dimensional physical image.
 The exact names and scaling of these coordinates are conventions of the
 representation and must be read from the data source.
@@ -57,23 +57,23 @@ representation and must be read from the data source.
 Derivatives of a curve
 ^^^^^^^^^^^^^^^^^^^^^^
 
-For a differentiable curve \(\mathbf{x}(t)\), the derivative
+For a differentiable curve :math:`\mathbf{x}(t)`, the derivative
 
 .. math::
 
    \mathbf{x}'(t)=\frac{d\mathbf{x}}{dt}
 
 is the instantaneous change in physical position per unit parameter change.
-To see why it is tangent, consider a small increment \(h\). Differentiability
+To see why it is tangent, consider a small increment :math:`h`. Differentiability
 means
 
 .. math::
 
    \mathbf{x}(t+h) = \mathbf{x}(t) + h\mathbf{x}'(t) + o(h),
 
-where \(o(h)\) denotes an error whose size divided by \(|h|\) tends to zero
-as \(h\to0\). Thus, at sufficiently small scale, the curve's displacement
-is aligned with \(\mathbf{x}'(t)\). The derivative is a vector in physical
+where :math:`o(h)` denotes an error whose size divided by :math:`|h|` tends to zero
+as :math:`h\to0`. Thus, at sufficiently small scale, the curve's displacement
+is aligned with :math:`\mathbf{x}'(t)`. The derivative is a vector in physical
 space, not a point on the curve.
 
 Its magnitude
@@ -83,7 +83,7 @@ Its magnitude
    \left\|\mathbf{x}'(t)\right\|
 
 is the curve's speed with respect to the chosen parameter. It is not always
-one. If \(t\) is time, the magnitude is physical speed; if \(t\) is an
+one. If :math:`t` is time, the magnitude is physical speed; if :math:`t` is an
 angle or an arbitrary spline parameter, it is physical distance per unit of
 that parameter. The infinitesimal arc length is
 
@@ -92,8 +92,8 @@ that parameter. The infinitesimal arc length is
    d\ell = \|\mathbf{x}'(t)\|\,dt,
 
 assuming the parameter is traversed in the increasing direction. The total
-length over \([a,b]\) is the integral of this speed. A curve is **regular**
-at \(t\) if \(\mathbf{x}'(t)\ne\mathbf{0}\); it is regular on an interval
+length over :math:`[a,b]` is the integral of this speed. A curve is **regular**
+at :math:`t` if :math:`\mathbf{x}'(t)\ne\mathbf{0}`; it is regular on an interval
 if this holds throughout the interval. At a regular point, there is a
 well-defined tangent direction. A zero derivative means this particular
 parameterization pauses or loses its first-order direction. It does not by
@@ -108,10 +108,9 @@ For example, the unit circle can be parameterized by
    \qquad
    \mathbf{x}'(t)=(-\sin t,\cos t,0).
 
-The speed is one, so \(t\) is arc length on this unit circle (up to an
-additive constant). If we instead use \(\mathbf{y}(q)=(\cos q^2,\sin
-q^2,0)\) for \(q\ge0\), the image is still the circle arc covered by the
-allowed values, but the speed is \(2q\). At \(q=0\) the derivative vanishes:
+The speed is one, so :math:`t` is arc length on this unit circle (up to an
+additive constant). If we instead use :math:`\mathbf{y}(q)=(\cos q^2,\sin q^2,0)` for :math:`q\ge0`, the image is still the circle arc covered by the
+allowed values, but the speed is :math:`2q`. At :math:`q=0` the derivative vanishes:
 the parameterization starts at rest even though the circle itself is smooth
 there. This example separates the shape from the rate at which parameters
 move over that shape.
@@ -119,8 +118,8 @@ move over that shape.
 Reparameterization of a curve
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Let \(t=\phi(q)\) be a differentiable change of curve parameter. The new
-description is \(\widetilde{\mathbf{x}}(q)=\mathbf{x}(\phi(q))\), so the
+Let :math:`t=\phi(q)` be a differentiable change of curve parameter. The new
+description is :math:`\widetilde{\mathbf{x}}(q)=\mathbf{x}(\phi(q))`, so the
 chain rule gives
 
 .. math::
@@ -128,9 +127,9 @@ chain rule gives
    \frac{d\widetilde{\mathbf{x}}}{dq}
    = \mathbf{x}'(\phi(q))\,\phi'(q).
 
-If \(\phi'(q)>0\), the curve is traversed in the same direction and its
-tangent vector is scaled by a positive factor. If \(\phi'(q)<0\), the
-direction is reversed. If \(\phi'(q)=0\), the new parameterization may lose
+If :math:`\phi'(q)>0`, the curve is traversed in the same direction and its
+tangent vector is scaled by a positive factor. If :math:`\phi'(q)<0`, the
+direction is reversed. If :math:`\phi'(q)=0`, the new parameterization may lose
 regularity even though the original one was regular. Arc length and the
 geometric tangent line are invariant under a smooth, one-to-one
 reparameterization, but the derivative vector and its magnitude change.
@@ -144,7 +143,7 @@ finite-difference estimates.
 Derivatives of a surface
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-For a differentiable surface map \(\mathbf{x}(u,v)\), the partial
+For a differentiable surface map :math:`\mathbf{x}(u,v)`, the partial
 derivatives are
 
 .. math::
@@ -154,8 +153,8 @@ derivatives are
    \mathbf{x}_v = \frac{\partial\mathbf{x}}{\partial v}.
 
 Each is a physical vector. The first describes the change in position from
-varying \(u\) while holding \(v\) fixed; the second does the reverse. For
-small parameter changes \(\Delta u,\Delta v\), the first-order displacement
+varying :math:`u` while holding :math:`v` fixed; the second does the reverse. For
+small parameter changes :math:`\Delta u,\Delta v`, the first-order displacement
 is
 
 .. math::
@@ -179,7 +178,7 @@ Collecting the two tangent vectors as columns gives the derivative matrix
        \vert & \vert \end{bmatrix}
    \in\mathbb{R}^{3\times2}.
 
-For an increment \(\Delta\mathbf{q}=(\Delta u,\Delta v)^T\),
+For an increment :math:`\Delta\mathbf{q}=(\Delta u,\Delta v)^T`,
 
 .. math::
 
@@ -199,8 +198,8 @@ poor even when the surface map is perfectly smooth.
 Regular surfaces and degeneracy
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-A surface parameterization is **regular** at \((u,v)\) when
-\(\mathbf{x}_u\) and \(\mathbf{x}_v\) are linearly independent. Equivalent
+A surface parameterization is **regular** at :math:`(u,v)` when
+:math:`\mathbf{x}_u` and :math:`\mathbf{x}_v` are linearly independent. Equivalent
 tests are
 
 .. math::
@@ -242,8 +241,8 @@ form of the second.
 Worked example: a cylindrical surface
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Consider a cylinder of radius \(a>0\), with angular coordinate \(u\) and
-axial coordinate \(v\):
+Consider a cylinder of radius :math:`a>0`, with angular coordinate :math:`u` and
+axial coordinate :math:`v`:
 
 .. math::
 
@@ -257,19 +256,19 @@ Its parameter derivatives are
    \qquad
    \mathbf{x}_v=(0,0,1).
 
-They are perpendicular and have lengths \(a\) and \(1\). Their cross
-product is \((a\cos u,a\sin u,0)\), which is nonzero for \(a>0\). The map
+They are perpendicular and have lengths :math:`a` and :math:`1`. Their cross
+product is :math:`(a\cos u,a\sin u,0)`, which is nonzero for :math:`a>0`. The map
 is regular, and the outward unit normal is
-\((\cos u,\sin u,0)\) under the parameter ordering \((u,v)\). The norm of
-the cross product is \(a\), meaning a small angular increment \(du\) and
-axial increment \(dv\) span approximately area \(a\,du\,dv\). The angle
+:math:`(\cos u,\sin u,0)` under the parameter ordering :math:`(u,v)`. The norm of
+the cross product is :math:`a`, meaning a small angular increment :math:`du` and
+axial increment :math:`dv` span approximately area :math:`a\,du\,dv`. The angle
 parameter is dimensionless, and the area scale has units of length; after
-multiplication by \(dv\), which has units of length, the result has units of
+multiplication by :math:`dv`, which has units of length, the result has units of
 area.
 
-If the same cylinder is parameterized with \(w=2u\), the angular tangent
+If the same cylinder is parameterized with :math:`w=2u`, the angular tangent
 vector doubles in magnitude and the parameter domain must cover only half as
-much \(w\)-range for one complete wrap. The geometry is unchanged, but the
+much :math:`w`-range for one complete wrap. The geometry is unchanged, but the
 coordinate area scale and integration limits both change. A correctly
 transformed integral gives the same physical area.
 
@@ -305,9 +304,9 @@ assumed from the cross-product formula alone.
 Coordinate changes on surfaces
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Let new parameters \((p,q)\) describe the same surface through a smooth
-coordinate map \((u,v)=\boldsymbol{\phi}(p,q)\). The new surface map is
-\(\widetilde{\mathbf{x}}=\mathbf{x}\circ\boldsymbol{\phi}\). Applying the
+Let new parameters :math:`(p,q)` describe the same surface through a smooth
+coordinate map :math:`(u,v)=\boldsymbol{\phi}(p,q)`. The new surface map is
+:math:`\widetilde{\mathbf{x}}=\mathbf{x}\circ\boldsymbol{\phi}`. Applying the
 chain rule gives
 
 .. math::
@@ -315,7 +314,7 @@ chain rule gives
    J_{\widetilde{\mathbf{x}}}
    = J_{\mathbf{x}}J_{\boldsymbol{\phi}}.
 
-The columns of \(J_{\boldsymbol{\phi}}\) tell how the new coordinate
+The columns of :math:`J_{\boldsymbol{\phi}}` tell how the new coordinate
 directions combine the old ones. If this coordinate change is locally
 invertible, its two-by-two Jacobian has nonzero determinant. The tangent
 plane as a physical subspace is unchanged, although its coordinate basis
@@ -383,7 +382,7 @@ local or so small that floating-point cancellation dominates.
 
 For robust calculations, derivative-based checks should be interpreted with
 scales and tolerances. A condition such as
-\(\|\mathbf{x}_u\times\mathbf{x}_v\|>0\) is exact mathematics; in floating
+:math:`\|\mathbf{x}_u\times\mathbf{x}_v\|>0` is exact mathematics; in floating
 point, software needs a threshold relative to characteristic lengths and
 parameter scaling. A fixed absolute threshold may incorrectly classify a
 small object as degenerate or miss degeneration in a very large one.
@@ -420,22 +419,22 @@ From parameter changes to physical displacement
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Let a regular surface be parameterized by
-\(\mathbf{x}(u,v)\in\mathbb{R}^3\). A small parameter displacement is
-\(d\mathbf{q}=(du,dv)^T\). By the differential, or first-order part of the
+:math:`\mathbf{x}(u,v)\in\mathbb{R}^3`. A small parameter displacement is
+:math:`d\mathbf{q}=(du,dv)^T`. By the differential, or first-order part of the
 change in the map, the associated physical displacement is
 
 .. math::
 
    d\mathbf{x}=\mathbf{x}_u\,du+\mathbf{x}_v\,dv.
 
-Here \(d\mathbf{x}\) is a vector tangent to the surface at the point under
+Here :math:`d\mathbf{x}` is a vector tangent to the surface at the point under
 consideration. Its squared Euclidean length is
 
 .. math::
 
    d\ell^2 = d\mathbf{x}\cdot d\mathbf{x}.
 
-Substituting the expression for \(d\mathbf{x}\) and expanding the dot
+Substituting the expression for :math:`d\mathbf{x}` and expanding the dot
 product gives
 
 .. math::
@@ -451,17 +450,17 @@ where
    \qquad G=\mathbf{x}_v\cdot\mathbf{x}_v.
 
 These three scalar fields are the **metric coefficients** in the coordinates
-\((u,v)\). They depend on position in parameter space in general. The
-coefficient \(E\) gives the squared physical length per squared unit of the
-\(u\)-parameter direction; \(G\) does the same for \(v\); and \(F\)
-measures how much the two coordinate directions are aligned. If \(F=0\),
+:math:`(u,v)`. They depend on position in parameter space in general. The
+coefficient :math:`E` gives the squared physical length per squared unit of the
+:math:`u`-parameter direction; :math:`G` does the same for :math:`v`; and :math:`F`
+measures how much the two coordinate directions are aligned. If :math:`F=0`,
 the coordinate tangent directions are perpendicular at that point. If
-\(F\ne0\), changes in \(u\) and \(v\) are not orthogonal in physical space.
+:math:`F\ne0`, changes in :math:`u` and :math:`v` are not orthogonal in physical space.
 
 The differential notation describes the local approximation. For a finite
 change, the straight-line displacement between endpoints is not usually
 equal to the length of a path along the surface. To find the length of a
-parameterized path \((u(t),v(t))\), substitute its rates into the metric and
+parameterized path :math:`(u(t),v(t))`, substitute its rates into the metric and
 integrate:
 
 .. math::
@@ -470,7 +469,7 @@ integrate:
        \sqrt{E\dot u^2+2F\dot u\dot v+G\dot v^2}\,dt.
 
 The dot above a parameter denotes derivative with respect to path parameter
-\(t\). The metric gives the infinitesimal length element; integration
+:math:`t`. The metric gives the infinitesimal length element; integration
 accumulates it along the selected path. The shortest surface path between two
 points is a separate optimization problem over possible paths.
 
@@ -494,13 +493,13 @@ This quadratic form is the **first fundamental form**. It is called
 “fundamental” because it contains the intrinsic length and angle information
 induced on the surface by its embedding in Euclidean space. The matrix is
 positive definite at a regular point: for any nonzero parameter increment,
-\(d\mathbf{q}^{T}g\,d\mathbf{q}>0\). If it vanishes for a nonzero
+:math:`d\mathbf{q}^{T}g\,d\mathbf{q}>0`. If it vanishes for a nonzero
 increment, that increment produces no first-order physical displacement and
 the parameterization is degenerate.
 
 The metric is a Gram matrix: it is formed by taking pairwise dot products of
-the tangent vectors. In matrix form, if \(J=[\mathbf{x}_u\;\mathbf{x}_v]\)
-is the \(3\times2\) derivative matrix, then
+the tangent vectors. In matrix form, if :math:`J=[\mathbf{x}_u\;\mathbf{x}_v]`
+is the :math:`3\times2` derivative matrix, then
 
 .. math::
 
@@ -508,29 +507,29 @@ is the \(3\times2\) derivative matrix, then
 
 This identity is valuable computationally and conceptually. It shows that
 the metric is determined by the local derivative of the parameterization,
-and it guarantees symmetry. It also means \(g\) is positive definite
+and it guarantees symmetry. It also means :math:`g` is positive definite
 exactly when the two tangent vectors are independent (for a regular surface).
 
 Lengths, angles, and projections
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The metric measures the physical length of a parameter direction. For a
-parameter-space direction \(\mathbf{a}=(a^u,a^v)^T\), its corresponding
+parameter-space direction :math:`\mathbf{a}=(a^u,a^v)^T`, its corresponding
 physical tangent vector is
-\(J\mathbf{a}=a^u\mathbf{x}_u+a^v\mathbf{x}_v\). Its squared length is
+:math:`J\mathbf{a}=a^u\mathbf{x}_u+a^v\mathbf{x}_v`. Its squared length is
 
 .. math::
 
    \|J\mathbf{a}\|^2 = \mathbf{a}^T g\mathbf{a}.
 
-For two parameter directions \(\mathbf{a}\) and \(\mathbf{b}\), their
+For two parameter directions :math:`\mathbf{a}` and :math:`\mathbf{b}`, their
 physical tangent vectors have inner product
 
 .. math::
 
    (J\mathbf{a})\cdot(J\mathbf{b}) = \mathbf{a}^Tg\mathbf{b}.
 
-Their angle \(\alpha\) can therefore be computed without separately
+Their angle :math:`\alpha` can therefore be computed without separately
 constructing the physical vectors, as long as neither vector is zero:
 
 .. math::
@@ -541,14 +540,14 @@ constructing the physical vectors, as long as neither vector is zero:
 
 This formula generalizes the ordinary dot-product angle formula to
 coordinates whose axes need not be unit length or orthogonal. For the
-coordinate directions themselves, the angle between \(\mathbf{x}_u\) and
-\(\mathbf{x}_v\) satisfies
+coordinate directions themselves, the angle between :math:`\mathbf{x}_u` and
+:math:`\mathbf{x}_v` satisfies
 
 .. math::
 
    \cos\alpha = \frac{F}{\sqrt{EG}}.
 
-The inequality \(|F|\le\sqrt{EG}\) follows from the Cauchy–Schwarz
+The inequality :math:`|F|\le\sqrt{EG}` follows from the Cauchy–Schwarz
 inequality. Equality means the tangent vectors are parallel and the metric
 has lost rank, so a regular surface requires strict inequality.
 
@@ -556,7 +555,7 @@ Area from the metric determinant
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The physical area scale of a small parameter patch is the area of the
-parallelogram spanned by \(\mathbf{x}_u du\) and \(\mathbf{x}_v dv\):
+parallelogram spanned by :math:`\mathbf{x}_u du` and :math:`\mathbf{x}_v dv`:
 
 .. math::
 
@@ -573,7 +572,7 @@ products:
      -(\mathbf{x}_u\cdot\mathbf{x}_v)^2
    = EG-F^2.
 
-Since \(\det g=EG-F^2\), the unsigned area element is
+Since :math:`\det g=EG-F^2`, the unsigned area element is
 
 .. math::
 
@@ -586,23 +585,23 @@ regular points. If it is zero, the tangent parallelogram has zero area and
 the parameterization fails to span a two-dimensional tangent plane there.
 
 This is the rectangular-Jacobian counterpart of the determinant rule from
-Chapter 2. The derivative matrix \(J\) has two columns and three rows, so it
-has no determinant. Its Gram matrix \(J^TJ\) is square, and
-\(\sqrt{\det(J^TJ)}\) gives the area scale. In higher dimensions the same
+Chapter 2. The derivative matrix :math:`J` has two columns and three rows, so it
+has no determinant. Its Gram matrix :math:`J^TJ` is square, and
+:math:`\sqrt{\det(J^TJ)}` gives the area scale. In higher dimensions the same
 idea is used for embedded surfaces: the determinant of the Gram matrix
 measures the squared volume of the parallelepiped spanned by tangent vectors.
 
-Units provide a useful check. If \(u,v\) are dimensionless angles and
-\(\mathbf{x}\) is measured in meters, then \(E,F,G\) have units of square
-meters and \(\sqrt{\det g}\) has units of square meters. If the coordinates
+Units provide a useful check. If :math:`u,v` are dimensionless angles and
+:math:`\mathbf{x}` is measured in meters, then :math:`E,F,G` have units of square
+meters and :math:`\sqrt{\det g}` has units of square meters. If the coordinates
 carry units, the metric coefficients also carry the corresponding parameter
-units in their denominators, and multiplication by \(du\,dv\) restores
+units in their denominators, and multiplication by :math:`du\,dv` restores
 physical area units.
 
 Orthogonal and non-orthogonal coordinates
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-If \(F=0\), the parameter coordinate curves meet at right angles. The
+If :math:`F=0`, the parameter coordinate curves meet at right angles. The
 metric is diagonal and
 
 .. math::
@@ -610,14 +609,14 @@ metric is diagonal and
    d\ell^2=E\,du^2+G\,dv^2,
    \qquad dA=\sqrt{EG}\,du\,dv.
 
-It is common to write \(h_u=\sqrt E\) and \(h_v=\sqrt G\), called scale
-factors. A parameter increment \(du\) along a coordinate curve then
-corresponds locally to physical distance \(h_u|du|\), and similarly for
-\(v\). Orthogonal coordinates simplify many formulas, but orthogonality is
+It is common to write :math:`h_u=\sqrt E` and :math:`h_v=\sqrt G`, called scale
+factors. A parameter increment :math:`du` along a coordinate curve then
+corresponds locally to physical distance :math:`h_u|du|`, and similarly for
+:math:`v`. Orthogonal coordinates simplify many formulas, but orthogonality is
 not guaranteed and is not required for the metric framework.
 
-When \(F\ne0\), the parameter directions are oblique. Dropping the cross
-term \(2Fdu\,dv\) would then give incorrect lengths. For example, if the
+When :math:`F\ne0`, the parameter directions are oblique. Dropping the cross
+term :math:`2Fdu\,dv` would then give incorrect lengths. For example, if the
 two coordinate tangent vectors are nearly parallel, moving in one parameter
 direction can partly cancel movement in the other. The cross term captures
 that interaction. This is one reason it is safer to derive length and area
@@ -633,7 +632,7 @@ Use the cylindrical surface from Chapter 3:
 
    \mathbf{x}(u,v)=(a\cos u,a\sin u,v).
 
-The tangent vectors have lengths \(a\) and \(1\), and are perpendicular.
+The tangent vectors have lengths :math:`a` and :math:`1`, and are perpendicular.
 Thus
 
 .. math::
@@ -642,24 +641,24 @@ Thus
    \qquad
    g=\begin{bmatrix}a^2&0\\0&1\end{bmatrix}.
 
-For a path \(u(t),v(t)\), its speed along the cylinder is
-\(\sqrt{a^2\dot u^2+\dot v^2}\). A full revolution at fixed height has
-\(\dot v=0\) and \(u\) running from 0 to \(2\pi\), so its length is
-\(\int_0^{2\pi}a\,du=2\pi a\), as expected. The area element is
-\(a\,du\,dv\); integrating over one full angular turn and a height interval
-of length \(H\) gives lateral area \(2\pi aH\).
+For a path :math:`u(t),v(t)`, its speed along the cylinder is
+:math:`\sqrt{a^2\dot u^2+\dot v^2}`. A full revolution at fixed height has
+:math:`\dot v=0` and :math:`u` running from 0 to :math:`2\pi`, so its length is
+:math:`\int_0^{2\pi}a\,du=2\pi a`, as expected. The area element is
+:math:`a\,du\,dv`; integrating over one full angular turn and a height interval
+of length :math:`H` gives lateral area :math:`2\pi aH`.
 
 The metric coefficients distinguish coordinate increments from physical
 distances. One radian of angular change corresponds locally to distance
-\(a\), whereas one unit of axial change corresponds to one physical unit
-along the axis. If \(a\) is very large or very small, the same angular grid
+:math:`a`, whereas one unit of axial change corresponds to one physical unit
+along the axis. If :math:`a` is very large or very small, the same angular grid
 spacing gives a different physical mesh spacing around the cylinder.
 
 Worked example: a sphere and a chart singularity
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-A sphere of radius \(R>0\) can be parameterized by longitude \(\lambda\)
-and latitude \(\varphi\):
+A sphere of radius :math:`R>0` can be parameterized by longitude :math:`\lambda`
+and latitude :math:`\varphi`:
 
 .. math::
 
@@ -676,8 +675,8 @@ Computing the dot products of its parameter derivatives gives
    \qquad
    dA=R^2|\cos\varphi|\,d\lambda\,d\varphi.
 
-For latitude in \([-\pi/2,\pi/2]\), \(\cos\varphi\ge0\), so the absolute
-value can be removed. At either pole, \(E=0\): changing longitude does not
+For latitude in :math:`[-\pi/2,\pi/2]`, :math:`\cos\varphi\ge0`, so the absolute
+value can be removed. At either pole, :math:`E=0`: changing longitude does not
 move the physical point. The coordinate metric is singular there because
 longitude is not defined at a pole. The sphere remains smooth; another chart
 can cover that neighborhood without this degeneracy. This is a concrete
@@ -686,15 +685,15 @@ example of a coordinate singularity rather than a geometric singularity.
 Coordinate transformation law
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Suppose \((p,q)\) are new coordinates related to the old ones by
-\((u,v)=\boldsymbol{\phi}(p,q)\). Define the two-dimensional coordinate
+Suppose :math:`(p,q)` are new coordinates related to the old ones by
+:math:`(u,v)=\boldsymbol{\phi}(p,q)`. Define the two-dimensional coordinate
 Jacobian
 
 .. math::
 
    C=\frac{\partial(u,v)}{\partial(p,q)}.
 
-The chain rule gives \(J_{new}=J_{old}C\). Since \(g=J^TJ\), the new
+The chain rule gives :math:`J_{new}=J_{old}C`. Since :math:`g=J^TJ`, the new
 metric is
 
 .. math::
@@ -712,12 +711,12 @@ matrix changes, but the physical length does not. Indeed,
 which is the old length expression for the same physical displacement.
 
 Taking determinants yields
-\(\det g_{new}=(\det C)^2\det g_{old}\), so
-\(\sqrt{\det g_{new}}=|\det C|\sqrt{\det g_{old}}\). This is exactly the
+:math:`\det g_{new}=(\det C)^2\det g_{old}`, so
+:math:`\sqrt{\det g_{new}}=|\det C|\sqrt{\det g_{old}}`. This is exactly the
 factor needed to transform a parameter-domain area integral. The absolute
 value ensures unsigned area does not depend on whether the coordinate change
 preserves or reverses orientation. For oriented integrals, the sign of
-\(\det C\) must instead be tracked consistently.
+:math:`\det C` must instead be tracked consistently.
 
 The transformation law is also a practical consistency check. If two
 parameterizations describe the same patch and a smooth invertible
@@ -743,7 +742,7 @@ needs **extrinsic** information such as the second fundamental form and
 curvature. That is the subject of Chapter 5.
 
 This distinction does not mean the embedding is irrelevant to the metric. In
-this chapter the metric was derived from the embedding \(\mathbf{x}(u,v)\).
+this chapter the metric was derived from the embedding :math:`\mathbf{x}(u,v)`.
 It means that after the metric is known, intrinsic measurements can be made
 without retaining the full three-dimensional coordinates. Different
 embeddings may share the same intrinsic metric while having different
@@ -760,9 +759,9 @@ The surface may still be geometrically smooth, but calculations that invert
 the metric or solve for parameter changes can become poorly conditioned.
 
 In numerical work, it is useful to inspect scale as well as exact rank. A
-very small \(\det g\) can arise because the physical patch is genuinely
+very small :math:`\det g` can arise because the physical patch is genuinely
 small, because the coordinates have been scaled unusually, or because the
-parameterization is nearly degenerate. Comparing \(\det g\) to a fixed
+parameterization is nearly degenerate. Comparing :math:`\det g` to a fixed
 absolute threshold without accounting for characteristic length scales can
 be misleading. Ratios of metric eigenvalues or singular values are often
 more informative about anisotropic distortion, while the overall magnitude
@@ -780,7 +779,7 @@ How the metric is used in stellarator geometry
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 For Fourier-defined surfaces, evaluate the surface and its two angular
-derivatives, then form \(E,F,G\). These coefficients support local length,
+derivatives, then form :math:`E,F,G`. These coefficients support local length,
 angle, and area calculations and can identify distorted or nearly singular
 parameter regions. If surfaces are sampled to make meshes, the metric
 indicates how a uniform angular grid translates into physical edge lengths.
@@ -806,10 +805,10 @@ Summary and bridge to Chapter 5
 
 The first fundamental form is the quadratic rule that converts parameter
 increments into physical squared length. Its coefficients are dot products
-of surface tangent vectors, and its matrix is the Gram matrix \(J^TJ\).
+of surface tangent vectors, and its matrix is the Gram matrix :math:`J^TJ`.
 Its determinant gives the squared local area scale, so the area element is
-\(\sqrt{\det g}\,du\,dv\). Under a coordinate change the matrix transforms
-as \(C^TgC\), while physical lengths and areas remain unchanged when the
+:math:`\sqrt{\det g}\,du\,dv`. Under a coordinate change the matrix transforms
+as :math:`C^TgC`, while physical lengths and areas remain unchanged when the
 measure is transformed consistently. The metric records intrinsic
 measurements but does not fully describe the surface's bending in space.
 

@@ -23,12 +23,12 @@ normalizations.
 Why periodic functions have Fourier representations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-A function is periodic with period \(2\pi\) if its value repeats when its
-argument increases by \(2\pi\): \(f(\theta+2\pi)=f(\theta)\). The basic
+A function is periodic with period :math:`2\pi` if its value repeats when its
+argument increases by :math:`2\pi`: :math:`f(\theta+2\pi)=f(\theta)`. The basic
 Fourier modes are the sine and cosine waves
-\(\cos(m\theta)\) and \(\sin(m\theta)\), where integer \(m\) is the mode
-number. The mode \(m=0\) is constant. The mode \(m=1\) makes one oscillation
-over a full period, \(m=2\) makes two, and higher modes describe progressively
+:math:`\cos(m\theta)` and :math:`\sin(m\theta)`, where integer :math:`m` is the mode
+number. The mode :math:`m=0` is constant. The mode :math:`m=1` makes one oscillation
+over a full period, :math:`m=2` makes two, and higher modes describe progressively
 finer variation.
 
 Under suitable regularity conditions, a periodic scalar function can be
@@ -39,14 +39,14 @@ represented as a sum
    f(\theta)=a_0+\sum_{m=1}^{\infty}
        \left[a_m\cos(m\theta)+b_m\sin(m\theta)\right].
 
-The numbers \(a_m\) and \(b_m\) are coefficients: they state how strongly
+The numbers :math:`a_m` and :math:`b_m` are coefficients: they state how strongly
 each wave contributes. A finite representation keeps only a finite set of
-terms, for example through mode \(M\). The resulting finite sum is a smooth,
+terms, for example through mode :math:`M`. The resulting finite sum is a smooth,
 periodic function even when it only approximates the intended shape.
 
 Sine and cosine at the same mode can equivalently be combined into an
 amplitude and phase, or represented using complex exponentials
-\(e^{im\theta}\). Real sine/cosine coefficients are often convenient for
+:math:`e^{im\theta}`. Real sine/cosine coefficients are often convenient for
 geometry because they make the real-valued output explicit. The chosen
 coefficient convention determines whether factors such as two appear in
 coefficient conversion; normalization must therefore be checked rather than
@@ -57,7 +57,7 @@ Orthogonality and coefficient extraction
 
 The reason Fourier coefficients can be extracted independently is that the
 sinusoids are orthogonal over a full period. For distinct nonnegative
-integers \(m,k\),
+integers :math:`m,k`,
 
 .. math::
 
@@ -68,8 +68,8 @@ integers \(m,k\),
    \quad (m\ne k).
 
 Sine and cosine terms are also mutually orthogonal over the full period.
-For positive \(m\), the squared integral of either basis function is
-\(\pi\), while the constant basis has squared integral \(2\pi\). Thus, for
+For positive :math:`m`, the squared integral of either basis function is
+:math:`\pi`, while the constant basis has squared integral :math:`2\pi`. Thus, for
 the one-dimensional convention used above,
 
 .. math::
@@ -80,14 +80,14 @@ the one-dimensional convention used above,
    \qquad
    b_m=\frac{1}{\pi}\int_0^{2\pi}f(\theta)\sin(m\theta)\,d\theta.
 
-These formulas assume the expansion writes the constant as \(a_0\), rather
-than as \(a_0/2\), and that integration covers exactly one full period.
+These formulas assume the expansion writes the constant as :math:`a_0`, rather
+than as :math:`a_0/2`, and that integration covers exactly one full period.
 This small normalization choice is a common source of factor-of-two errors.
 
 The same idea applies in two dimensions. Let
-\(\alpha_{mn}=m\theta-nN_{fp}\phi\), with \(\theta\) covering
-\([0,2\pi)\) and \(\phi\) covering one field period
-\([0,2\pi/N_{fp})\). Distinct integer mode pairs are orthogonal on this
+:math:`\alpha_{mn}=m\theta-nN_{fp}\phi`, with :math:`\theta` covering
+:math:`[0,2\pi)` and :math:`\phi` covering one field period
+:math:`[0,2\pi/N_{fp})`. Distinct integer mode pairs are orthogonal on this
 rectangular parameter domain. For a complex expansion using these phases,
 the coefficient is obtained by integrating against the conjugate phase and
 dividing by the domain area:
@@ -123,7 +123,7 @@ normalization used in this section,
    = a_0^2 + \frac{1}{2}\sum_{m=1}^{\infty}(a_m^2+b_m^2).
 
 Consequently, for the orthogonal Fourier projection, the mean-square error
-after retaining modes through \(M\) is the energy in the omitted
+after retaining modes through :math:`M` is the energy in the omitted
 coefficients:
 
 .. math::
@@ -140,8 +140,8 @@ Two angular coordinates and mode pairs
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 A stellarator surface depends on two periodic angular coordinates: commonly
-a poloidal angle \(\theta\) that runs around a cross-section and a toroidal
-angle \(\phi\) that runs around the long way of the torus. A general
+a poloidal angle :math:`\theta` that runs around a cross-section and a toroidal
+angle :math:`\phi` that runs around the long way of the torus. A general
 two-variable periodic scalar function can be expanded in paired modes. A
 compact complex form is
 
@@ -151,25 +151,25 @@ compact complex form is
       e^{i(m\theta-n\phi)},
 
 with coefficients constrained so the sum is real. In this phase convention,
-the integer pair \((m,n)\) identifies a pattern that oscillates \(m\) times
-in the poloidal direction and \(n\) times in the toroidal direction over
+the integer pair :math:`(m,n)` identifies a pattern that oscillates :math:`m` times
+in the poloidal direction and :math:`n` times in the toroidal direction over
 the angular periods used by the formula. The minus sign is a convention; a
-source using \(m\theta+n\phi\) describes the same possible patterns after
+source using :math:`m\theta+n\phi` describes the same possible patterns after
 changing the sign assigned to toroidal mode numbers.
 
 The real-valued terms may be written as cosine and sine of the combined
-phase \(m\theta-n\phi\). A single paired mode generally couples the two
+phase :math:`m\theta-n\phi`. A single paired mode generally couples the two
 angular directions: its crests follow curves of constant phase, satisfying
-\(m\theta-n\phi=\mathrm{constant}\). The ratio \(n/m\), when both are
+:math:`m\theta-n\phi=\mathrm{constant}`. The ratio :math:`n/m`, when both are
 nonzero, determines the winding of those crests in parameter space. These
 phase curves describe the variation of a Fourier component; they should not
 be confused with magnetic field lines unless the equilibrium physics
 specifically establishes that relationship.
 
 For a flux-surface family, the coefficients also depend on a radial-like
-label \(s\). The representation is then a sum over modes at each \(s\),
-with coefficients such as \(R_{mn}(s)\). The angular Fourier expansion
-describes each surface; interpolation in \(s\) between supplied surfaces is
+label :math:`s`. The representation is then a sum over modes at each :math:`s`,
+with coefficients such as :math:`R_{mn}(s)`. The angular Fourier expansion
+describes each surface; interpolation in :math:`s` between supplied surfaces is
 a separate numerical operation, discussed in Chapter 8.
 
 The project's VMEC-like surface convention
@@ -188,23 +188,23 @@ following real-series convention:
       =\sum_{m,n} Z_{mn}^{s}(s)
         \sin(m\theta-n\phi).
 
-The cylindrical point is \((R,Z,\phi)\), which is converted to Cartesian
+The cylindrical point is :math:`(R,Z,\phi)`, which is converted to Cartesian
 coordinates by
 
 .. math::
 
    x=R\cos\phi,\qquad y=R\sin\phi,\qquad z=Z.
 
-The superscripts \(c\) and \(s\) on the coefficients indicate cosine and
+The superscripts :math:`c` and :math:`s` on the coefficients indicate cosine and
 sine coefficient families; they do not denote the radial label. In the
-project's data structures these families are named \(Rmnc\) and \(Zmns\).
+project's data structures these families are named :math:`Rmnc` and :math:`Zmns`.
 The mode vectors are stored explicitly alongside the coefficients, so a
 coefficient's meaning is determined by its paired mode numbers, not by its
 array index alone.
 
-The mode settings include a maximum poloidal mode \(m_{\max}\), a maximum
-toroidal mode label \(n_{\max}\), and the number of field periods \(N_{fp}\).
-The implementation's toroidal phase multiplier includes \(N_{fp}\): its
+The mode settings include a maximum poloidal mode :math:`m_{\max}`, a maximum
+toroidal mode label :math:`n_{\max}`, and the number of field periods :math:`N_{fp}`.
+The implementation's toroidal phase multiplier includes :math:`N_{fp}`: its
 phase is of the form
 
 .. math::
@@ -214,21 +214,21 @@ phase is of the form
 Thus the stored toroidal vector is already scaled by the field-period
 count. When interpreting a file or comparing coefficient tables, one must
 check whether its toroidal mode number is stored before or after this scale
-factor. Applying \(N_{fp}\) twice changes the geometry; omitting it changes
+factor. Applying :math:`N_{fp}` twice changes the geometry; omitting it changes
 the toroidal periodicity.
 
 The implementation enumerates mode pairs in a flattened vector. For zero
 poloidal mode it stores the nonnegative toroidal labels once; for each
-positive poloidal mode it stores toroidal labels from \(-n_{\max}\) through
-\(+n_{\max}\). This avoids duplicate representations at \(m=0\), where
+positive poloidal mode it stores toroidal labels from :math:`-n_{\max}` through
+:math:`+n_{\max}`. This avoids duplicate representations at :math:`m=0`, where
 cosine/sine symmetries can combine positive and negative toroidal modes.
 Consequently, raw array position is not a substitute for checking the
-associated \((m,n)\) vectors.
+associated :math:`(m,n)` vectors.
 
-This cosine-for-\(R\), sine-for-\(Z\) representation encodes a particular
+This cosine-for-:math:`R`, sine-for-:math:`Z` representation encodes a particular
 stellarator-symmetry convention. It is not the most general two-variable
 Fourier representation: a nonsymmetric surface may require additional sine
-terms for \(R\) and cosine terms for \(Z\). Data using a different symmetry
+terms for :math:`R` and cosine terms for :math:`Z`. Data using a different symmetry
 or phase convention must be converted correctly before using this evaluator.
 The coefficient names by themselves do not establish that two files follow
 the same convention.
@@ -236,16 +236,16 @@ the same convention.
 Worked example: reading one mode pair as a shape deformation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Consider a simple axisymmetric circular torus with major radius \(R_0\),
-minor radius \(a\), and poloidal angle \(\theta\):
+Consider a simple axisymmetric circular torus with major radius :math:`R_0`,
+minor radius :math:`a`, and poloidal angle :math:`\theta`:
 
 .. math::
 
    R=R_0+a\cos\theta,\qquad Z=a\sin\theta.
 
-This uses only the \((m,n)=(1,0)\) mode, in addition to the constant radius
-\((0,0)\) mode. Now add a small stellarator-periodic deformation with
-coefficient amplitudes \(\epsilon_R\) and \(\epsilon_Z\):
+This uses only the :math:`(m,n)=(1,0)` mode, in addition to the constant radius
+:math:`(0,0)` mode. Now add a small stellarator-periodic deformation with
+coefficient amplitudes :math:`\epsilon_R` and :math:`\epsilon_Z`:
 
 .. math::
 
@@ -255,18 +255,18 @@ coefficient amplitudes \(\epsilon_R\) and \(\epsilon_Z\):
    Z=a\sin\theta
       +\epsilon_Z\sin(2\theta-N_{fp}\phi).
 
-The new component is the pair \((m,n)=(2,1)\). At fixed toroidal angle,
-its phase completes two oscillations as \(\theta\) makes one full turn, so
+The new component is the pair :math:`(m,n)=(2,1)`. At fixed toroidal angle,
+its phase completes two oscillations as :math:`\theta` makes one full turn, so
 it creates two alternating lobes in the poloidal variation of each
-cylindrical coordinate. At fixed \(\theta\), increasing \(\phi\) through
-one field period changes the phase by \(-2\pi\), so the deformation repeats
-after one field period. If \(\epsilon_R\) and \(\epsilon_Z\) are small
-compared with \(a\), this term perturbs the base torus; if they are too
+cylindrical coordinate. At fixed :math:`\theta`, increasing :math:`\phi` through
+one field period changes the phase by :math:`-2\pi`, so the deformation repeats
+after one field period. If :math:`\epsilon_R` and :math:`\epsilon_Z` are small
+compared with :math:`a`, this term perturbs the base torus; if they are too
 large, the resulting surface may cease to be a small deformation and can
 become strongly distorted or self-intersect.
 
-At \(\theta=0,\phi=0\), the mode adds \(+\epsilon_R\) to \(R\) and zero
-to \(Z\). Its angular derivatives at that point are
+At :math:`\theta=0,\phi=0`, the mode adds :math:`+\epsilon_R` to :math:`R` and zero
+to :math:`Z`. Its angular derivatives at that point are
 
 .. math::
 
@@ -283,13 +283,13 @@ and its toroidal derivatives are
    \partial_\phi Z=-N_{fp}\epsilon_Z\cos\alpha
       =-N_{fp}\epsilon_Z,
 
-where \(\alpha=2\theta-N_{fp}\phi\). These derivatives show two important
+where :math:`\alpha=2\theta-N_{fp}\phi`. These derivatives show two important
 facts: mode number multiplies derivative magnitude, and the field-period
 factor appears in toroidal derivatives. To obtain Cartesian derivatives,
 one must also differentiate the cylindrical basis transformation; for
-example, \(\partial_\phi x=R_\phi\cos\phi-R\sin\phi\). The mode's effect
-on a 3D tangent is therefore not obtained by looking at \(R_\phi\) or
-\(Z_\phi\) alone.
+example, :math:`\partial_\phi x=R_\phi\cos\phi-R\sin\phi`. The mode's effect
+on a 3D tangent is therefore not obtained by looking at :math:`R_\phi` or
+:math:`Z_\phi` alone.
 
 This example also illustrates why coefficients should be interpreted with
 their modes. A coefficient pair is not simply “a radial bump” or “a vertical
@@ -301,7 +301,7 @@ Mode numbers and geometric scale
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Mode numbers are integers because periodicity requires whole numbers of
-oscillations over a period. Increasing \(|m|\) or \(|n|\) creates finer
+oscillations over a period. Increasing :math:`|m|` or :math:`|n|` creates finer
 angular structure. A low-order mode typically changes the broad shape; a
 high-order mode can describe sharper features or small ripples. This is a
 useful intuition, not an absolute division: coefficient magnitude and
@@ -310,22 +310,22 @@ interaction with other modes also matter.
 Mode number is not the same thing as physical wave number. If the physical
 distance associated with an angular coordinate varies over the surface, the
 same angular mode has different local physical wavelength at different
-locations. For example, an angular increment \(d\theta\) corresponds to a
+locations. For example, an angular increment :math:`d\theta` corresponds to a
 physical length governed by the surface metric, not just by the integer
-\(m\). The metric from Chapter 4 translates parameter variation into
+:math:`m`. The metric from Chapter 4 translates parameter variation into
 physical distances.
 
-For a variation \(\cos(m\theta)\) along a coordinate curve with metric
-scale \(h_\theta=\|\mathbf{x}_\theta\|\), one angular cycle spans
-approximately \(2\pi h_\theta/|m|\) in physical distance when the scale
+For a variation :math:`\cos(m\theta)` along a coordinate curve with metric
+scale :math:`h_\theta=\|\mathbf{x}_\theta\|`, one angular cycle spans
+approximately :math:`2\pi h_\theta/|m|` in physical distance when the scale
 factor varies slowly over that cycle. For toroidal variation, the phase
-multiplier is \(|n|N_{fp}\), while the physical scale is governed by
-\(\|\mathbf{x}_\phi\|\). This is a local estimate: metric scales vary, and
+multiplier is :math:`|n|N_{fp}`, while the physical scale is governed by
+:math:`\|\mathbf{x}_\phi\|`. This is a local estimate: metric scales vary, and
 a coupled mode follows a diagonal phase direction rather than either
 coordinate curve alone.
 
-The coefficients \(R_{mn}\) and \(Z_{mn}\) have units of length if \(R\)
-and \(Z\) are lengths. The mode numbers and angles are dimensionless. A
+The coefficients :math:`R_{mn}` and :math:`Z_{mn}` have units of length if :math:`R`
+and :math:`Z` are lengths. The mode numbers and angles are dimensionless. A
 coefficient with a large magnitude does not automatically mean a high
 frequency; amplitude and frequency are distinct: coefficient magnitude
 measures contribution size, whereas mode number measures oscillation rate.
@@ -335,7 +335,7 @@ Differentiating a Fourier representation
 
 Fourier series are convenient for differential geometry because each basis
 function differentiates into another basis function with a known multiplier.
-For a phase \(\alpha=m\theta-n\phi\),
+For a phase :math:`\alpha=m\theta-n\phi`,
 
 .. math::
 
@@ -353,18 +353,18 @@ and
    \frac{\partial}{\partial\phi}\sin\alpha
        =-n\cos\alpha.
 
-If the phase uses \(nN_{fp}\phi\), the toroidal derivatives acquire the
-corresponding \(N_{fp}\) multiplier. Repeating differentiation introduces
+If the phase uses :math:`nN_{fp}\phi`, the toroidal derivatives acquire the
+corresponding :math:`N_{fp}` multiplier. Repeating differentiation introduces
 additional powers of the mode numbers. For example, a second poloidal
-derivative multiplies a mode's amplitude by \(m^2\) (with a sign change
+derivative multiplies a mode's amplitude by :math:`m^2` (with a sign change
 appropriate to the sine or cosine). High modes therefore have a larger
 effect on derivatives than on positions.
 
 The evaluator's cylindrical output must then be differentiated through the
 cylindrical-to-Cartesian conversion if Cartesian tangent vectors are needed.
-For example, changing \(\phi\) changes both the represented \(R,Z\) values
-and the Cartesian basis direction through \(x=R\cos\phi\) and
-\(y=R\sin\phi\). Derivatives of \(R\) and \(Z\) alone are not the full
+For example, changing :math:`\phi` changes both the represented :math:`R,Z` values
+and the Cartesian basis direction through :math:`x=R\cos\phi` and
+:math:`y=R\sin\phi`. Derivatives of :math:`R` and :math:`Z` alone are not the full
 Cartesian surface derivatives.
 
 Analytic differentiation of a finite series is exact for that finite
@@ -393,7 +393,7 @@ can introduce inconsistent data or unnecessary degrees of freedom.
 
 Parity rules depend on the exact reflection map, origins of the angles, and
 Fourier phase convention. Therefore a reliable conversion workflow should
-write down the transformation of \((\theta,\phi)\) and of physical
+write down the transformation of :math:`(\theta,\phi)` and of physical
 coordinates, then derive which basis functions are even or odd. Memorized
 rules from a different file format can lead to sign errors. A useful check
 is to evaluate points related by the intended symmetry and verify that their
@@ -442,9 +442,9 @@ Sampling, Nyquist limits, and aliasing
 
 Fourier coefficients are continuous-model quantities, but software often
 evaluates the surface on a finite grid. If a periodic coordinate is sampled
-at \(N\) equally spaced points, the sample values cannot distinguish all
+at :math:`N` equally spaced points, the sample values cannot distinguish all
 frequencies. In one dimension, modes above the Nyquist frequency (roughly
-\(N/2\)) are not uniquely recoverable from those samples. For a two-angle
+:math:`N/2`) are not uniquely recoverable from those samples. For a two-angle
 surface, this constraint applies separately in the poloidal and toroidal
 directions, accounting for the toroidal field-period scale used by the
 phase.
@@ -456,7 +456,7 @@ low-order coefficients. Merely evaluating a high-mode formula at too few
 points does not remove the high modes; it hides or aliases their behavior in
 the sampled representation.
 
-For a retained one-dimensional maximum mode \(M\), at least \(2M+1\)
+For a retained one-dimensional maximum mode :math:`M`, at least :math:`2M+1`
 distinct equally spaced samples are needed in exact arithmetic to resolve a
 general trigonometric polynomial without the even-grid Nyquist ambiguity.
 That is a theoretical minimum, not a prudent geometry resolution. More points
@@ -468,22 +468,22 @@ maximum input mode. Quadrature also needs enough samples to integrate those
 products accurately.
 
 For periodic sampling, the endpoint should usually be excluded from an
-equally spaced grid: the values at \(0\) and \(2\pi\) are the same point, so
+equally spaced grid: the values at :math:`0` and :math:`2\pi` are the same point, so
 including both duplicates one sample. Duplicating the endpoint can distort
 discrete Fourier transforms and weights unless the method explicitly
 accounts for it. For a toroidal fundamental period, the analogous interval
-is determined by \(N_{fp}\), commonly \(2\pi/N_{fp}\) in \(\phi\), while
+is determined by :math:`N_{fp}`, commonly :math:`2\pi/N_{fp}` in :math:`\phi`, while
 the mode phase includes the corresponding field-period factor.
 
 Worked resolution example
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Suppose a representation retains poloidal modes up to \(m_{\max}=5\) and
-toroidal labels up to \(n_{\max}=3\), with \(N_{fp}=2\). Along a fixed
+Suppose a representation retains poloidal modes up to :math:`m_{\max}=5` and
+toroidal labels up to :math:`n_{\max}=3`, with :math:`N_{fp}=2`. Along a fixed
 toroidal angle, the poloidal dependence contains up to five cycles per
-\(2\pi\) turn. Along one toroidal field period, the highest toroidal label
+:math:`2\pi` turn. Along one toroidal field period, the highest toroidal label
 completes three cycles because the phase changes by
-\(nN_{fp}(2\pi/N_{fp})=2\pi n\). The toroidal field-period multiplier does
+:math:`nN_{fp}(2\pi/N_{fp})=2\pi n`. The toroidal field-period multiplier does
 not mean there are six cycles in one field period; the period interval is
 shorter by the same factor.
 
@@ -495,7 +495,7 @@ the even-grid Nyquist ambiguity. It is a lower bound for that linear
 representation, not a recommendation for computing surface geometry.
 
 Now consider the area integrand
-\(\|\mathbf{x}_\theta\times\mathbf{x}_\phi\|\). The derivatives contain
+:math:`\|\mathbf{x}_\theta\times\mathbf{x}_\phi\|`. The derivatives contain
 the retained modes, but their cross product contains products of modes.
 Products create sum and difference frequencies, and the norm introduces a
 square root of a varying quantity. Therefore, even if 11 by 7 samples can
@@ -528,8 +528,8 @@ discontinuous derivatives reduce the rate.
 
 Differentiation changes the convergence picture because each mode is
 weighted by its frequency. If coefficient magnitudes decay like
-\(|c_m|\), the derivative coefficients scale like \(|m c_m|\), and the
-second derivative like \(|m^2c_m|\). A tail that is negligible in position
+:math:`|c_m|`, the derivative coefficients scale like :math:`|m c_m|`, and the
+second derivative like :math:`|m^2c_m|`. A tail that is negligible in position
 may not be negligible in curvature. This is especially relevant for offset
 geometry, where curvature can determine local folding, and for normals,
 which are formed from derivatives then normalized.
@@ -550,7 +550,7 @@ A careful workflow for a Fourier-defined stellarator surface is:
 #. Confirm the input convention: angular units and periods, signs in the
    phase, field-period scaling, coefficient normalization, mode ordering,
    and symmetry assumptions.
-#. Pair every coefficient with its explicit \((m,n)\) mode. Do not infer
+#. Pair every coefficient with its explicit :math:`(m,n)` mode. Do not infer
    mode identity from a flattened index unless the ordering is verified.
 #. Evaluate the cylindrical series and convert to Cartesian coordinates
    using the documented coordinate convention.

@@ -25,8 +25,8 @@ Let a calculation be a function
    F:\mathbb{R}^n\to\mathbb{R}^m,
    \qquad \mathbf{y}=F(\mathbf{q}),
 
-where \(\mathbf{q}\) is a vector of input parameters and \(\mathbf{y}\) is
-the output. The derivative at \(\mathbf{q}\), when it exists, is the linear
+where :math:`\mathbf{q}` is a vector of input parameters and :math:`\mathbf{y}` is
+the output. The derivative at :math:`\mathbf{q}`, when it exists, is the linear
 map that best approximates small output changes:
 
 .. math::
@@ -35,12 +35,12 @@ map that best approximates small output changes:
       =F(\mathbf{q})+J_F(\mathbf{q})\delta\mathbf{q}
        +o(\|\delta\mathbf{q}\|).
 
-The matrix \(J_F\in\mathbb{R}^{m\times n}\) is the **Jacobian**, with
-entries \((J_F)_{ij}=\partial F_i/\partial q_j\). Each column describes
+The matrix :math:`J_F\in\mathbb{R}^{m\times n}` is the **Jacobian**, with
+entries :math:`(J_F)_{ij}=\partial F_i/\partial q_j`. Each column describes
 how all output components change when one input component changes; each row
 describes how one output component depends on all inputs.
 
-For scalar output \(L:\mathbb{R}^n\to\mathbb{R}\), the Jacobian is a row
+For scalar output :math:`L:\mathbb{R}^n\to\mathbb{R}`, the Jacobian is a row
 vector, commonly represented as the gradient
 
 .. math::
@@ -51,15 +51,15 @@ vector, commonly represented as the gradient
      \end{bmatrix}^{T}.
 
 The first-order change is
-\(\delta L\approx\nabla_{\mathbf{q}}L\cdot\delta\mathbf{q}\). A gradient
+:math:`\delta L\approx\nabla_{\mathbf{q}}L\cdot\delta\mathbf{q}`. A gradient
 is therefore a local sensitivity summary: it predicts the first-order
 effect of a small parameter perturbation. It does not describe large finite
 changes, and it does not automatically identify a physically meaningful
 cause if parameters are strongly coupled or poorly scaled.
 
-For a surface map \(\mathbf{x}(\theta,\phi;\mathbf{q})\), the angular
+For a surface map :math:`\mathbf{x}(\theta,\phi;\mathbf{q})`, the angular
 derivatives describe tangent directions, whereas derivatives with respect
-to \(\mathbf{q}\) describe how the represented geometry changes when design
+to :math:`\mathbf{q}` describe how the represented geometry changes when design
 or model parameters change. These are different Jacobians with different
 input spaces. Keeping their arguments explicit avoids confusing a surface
 normal calculation with design sensitivity.
@@ -92,7 +92,7 @@ propagated backward through surface evaluation and then through the
 parameterization of the coefficients by the design variables.
 
 As a concrete example, suppose a surface is
-\(\mathbf{x}(u,v;\mathbf{q})\), where \(\mathbf{q}\) controls its Fourier
+:math:`\mathbf{x}(u,v;\mathbf{q})`, where :math:`\mathbf{q}` controls its Fourier
 coefficients. Its area is
 
 .. math::
@@ -100,8 +100,8 @@ coefficients. Its area is
    A(\mathbf{q})=\int_D
       \|\mathbf{x}_u\times\mathbf{x}_v\|\,du\,dv.
 
-The area sensitivity depends on how \(\mathbf{x}\), its angular derivatives,
-the cross product, and the norm all change with \(\mathbf{q}\). Automatic
+The area sensitivity depends on how :math:`\mathbf{x}`, its angular derivatives,
+the cross product, and the norm all change with :math:`\mathbf{q}`. Automatic
 differentiation applies the chain rule through these operations. The result
 is the derivative of the represented and numerically evaluated area
 calculation, subject to its discretization and differentiability
@@ -111,21 +111,21 @@ Directional derivatives
 ^^^^^^^^^^^^^^^^^^^^^^^
 
 Often we do not need every entry of a full Jacobian. For a direction
-\(\mathbf{v}\) in input space, the **directional derivative** is
+:math:`\mathbf{v}` in input space, the **directional derivative** is
 
 .. math::
 
    D_{\mathbf{v}}F(\mathbf{q})
       =J_F(\mathbf{q})\mathbf{v}.
 
-It tells how the output changes when moving from \(\mathbf{q}\) in direction
-\(\mathbf{v}\). A finite directional perturbation can be checked using
-\([F(\mathbf{q}+h\mathbf{v})-F(\mathbf{q})]/h\) for small \(h\), provided
+It tells how the output changes when moving from :math:`\mathbf{q}` in direction
+:math:`\mathbf{v}`. A finite directional perturbation can be checked using
+:math:`[F(\mathbf{q}+h\mathbf{v})-F(\mathbf{q})]/h` for small :math:`h`, provided
 the function is smooth and the step is chosen appropriately.
 
 For a scalar objective, the directional derivative is
-\(\nabla L\cdot\mathbf{v}\). If the gradient is nonzero, the direction
-\(-\nabla L\) is locally steepest descent under the ordinary Euclidean
+:math:`\nabla L\cdot\mathbf{v}`. If the gradient is nonzero, the direction
+:math:`-\nabla L` is locally steepest descent under the ordinary Euclidean
 parameter norm. If parameters have different units or scales, this notion
 of “steepest” may not match a sensible physical step; optimization often
 needs rescaling or a metric that reflects parameter meaning.
@@ -197,7 +197,7 @@ the wrong representation.
 The project often uses forward-mode Jacobian construction for derivatives
 of position maps with a small number of scalar coordinates. For example,
 one evaluation of a surface position has three output components and two
-angular inputs, so its angular Jacobian is a small \(3\times2\) matrix.
+angular inputs, so its angular Jacobian is a small :math:`3\times2` matrix.
 Forward mode is a natural fit for this shape. In contrast, a scalar
 optimization loss depending on thousands of design parameters is often
 better served by reverse mode, which propagates one scalar output sensitivity
@@ -206,12 +206,12 @@ back to all inputs without explicitly building a huge Jacobian.
 Worked derivative: area sensitivity of a surface
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Let a surface depend smoothly on a scalar design parameter \(q\):
-\(\mathbf{x}(u,v;q)\). Define tangent vectors
-\(\mathbf{a}=\mathbf{x}_u\) and \(\mathbf{b}=\mathbf{x}_v\), and the
-oriented area vector \(\mathbf{c}=\mathbf{a}\times\mathbf{b}\). At a
-regular point, its area density is \(J=\|\mathbf{c}\|>0\). Differentiate
-the cross product with respect to \(q\):
+Let a surface depend smoothly on a scalar design parameter :math:`q`:
+:math:`\mathbf{x}(u,v;q)`. Define tangent vectors
+:math:`\mathbf{a}=\mathbf{x}_u` and :math:`\mathbf{b}=\mathbf{x}_v`, and the
+oriented area vector :math:`\mathbf{c}=\mathbf{a}\times\mathbf{b}`. At a
+regular point, its area density is :math:`J=\|\mathbf{c}\|>0`. Differentiate
+the cross product with respect to :math:`q`:
 
 .. math::
 
@@ -225,7 +225,7 @@ Using the derivative of a nonzero vector norm gives
 
    J_q=\frac{\mathbf{c}\cdot\mathbf{c}_q}{\|\mathbf{c}\|}.
 
-If the parameter domain \(D\) and its integration measure are fixed, and
+If the parameter domain :math:`D` and its integration measure are fixed, and
 the derivatives are sufficiently smooth to interchange differentiation and
 integration, then
 
@@ -236,13 +236,13 @@ integration, then
                        {\|\mathbf{c}\|}\,du\,dv.
 
 This derivation reveals the exact conditions behind the gradient. The
-surface must remain regular so \(\|\mathbf{c}\|\ne0\); the parameter
-domain must not silently change with \(q\); and the angular derivatives
+surface must remain regular so :math:`\|\mathbf{c}\|\ne0`; the parameter
+domain must not silently change with :math:`q`; and the angular derivatives
 must themselves vary smoothly with the design parameter. Near a degenerate
-patch, division by \(\|\mathbf{c}\|\) makes the area derivative
+patch, division by :math:`\|\mathbf{c}\|` makes the area derivative
 ill-conditioned.
 
-The unit normal is \(\mathbf{n}=\mathbf{c}/\|\mathbf{c}\|\). Its
+The unit normal is :math:`\mathbf{n}=\mathbf{c}/\|\mathbf{c}\|`. Its
 parameter derivative is
 
 .. math::
@@ -251,7 +251,7 @@ parameter derivative is
       =\frac{(I-\mathbf{n}\mathbf{n}^T)\mathbf{c}_q}
              {\|\mathbf{c}\|}.
 
-The projection \(I-\mathbf{n}\mathbf{n}^T\) removes the component that
+The projection :math:`I-\mathbf{n}\mathbf{n}^T` removes the component that
 would change the normal's length; the derivative lies in the tangent plane
 of the unit sphere. This formula also shows why normals become more
 sensitive as the area vector becomes small.
@@ -259,13 +259,13 @@ sensitive as the area vector becomes small.
 For a discrete area estimate, replace the integral with a weighted sum at
 quadrature points. AD applies the same pointwise derivative and sums it
 using the fixed weights. Thus the derivative can be inspected locally:
-large values of \(J_q\) or \(\|\mathbf{n}_q\|\) identify regions where a
+large values of :math:`J_q` or :math:`\|\mathbf{n}_q\|` identify regions where a
 small design change strongly affects area or normal direction.
 
 Worked derivative: a Fourier coefficient
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Suppose one coordinate contains a mode amplitude \(q\):
+Suppose one coordinate contains a mode amplitude :math:`q`:
 
 .. math::
 
@@ -281,7 +281,7 @@ Then, holding angles fixed,
 The position sensitivity changes sign with phase and vanishes where the
 mode crosses zero. Its angular derivative sensitivities introduce mode
 factors, for example
-\(\partial_q\partial_\theta R=-m\sin(m\theta-nN_{fp}\phi)\).
+:math:`\partial_q\partial_\theta R=-m\sin(m\theta-nN_{fp}\phi)`.
 Consequently, a coefficient can have a moderate effect on point positions
 but a larger effect on tangent vectors when its mode number is high. An
 objective based on curvature can be even more sensitive because it involves
@@ -304,9 +304,9 @@ sum. For example,
       \sum_{i=1}^{N}w_i\,
       a_i(\mathbf{q}),
 
-where \(a_i\) is an area density at a sample and \(w_i\) is its quadrature
+where :math:`a_i` is an area density at a sample and :math:`w_i` is its quadrature
 weight. AD returns the derivative of this finite sum. If sample locations
-and weights are fixed with respect to \(\mathbf{q}\), then
+and weights are fixed with respect to :math:`\mathbf{q}`, then
 
 .. math::
 
@@ -334,9 +334,9 @@ AD works most straightforwardly when the calculation is composed of
 differentiable operations and stays away from singular inputs. Several
 geometry operations deserve special attention:
 
-* **Norms and normalization:** \(\|\mathbf{v}\|\) is differentiable away
-  from \(\mathbf{v}=0\), but the norm is not differentiable at zero.
-  Normalization \(\mathbf{v}/\|\mathbf{v}\|\) is undefined there and
+* **Norms and normalization:** :math:`\|\mathbf{v}\|` is differentiable away
+  from :math:`\mathbf{v}=0`, but the norm is not differentiable at zero.
+  Normalization :math:`\mathbf{v}/\|\mathbf{v}\|` is undefined there and
   ill-conditioned nearby.
 * **Cross products:** these are smooth algebraic operations, but a normal
   formed by normalizing a nearly zero cross product is unstable.
@@ -450,8 +450,7 @@ belongs to the relaxed approximation. The final discrete geometry must be
 re-evaluated and validated after the discrete choices are made.
 
 For a tetrahedron, signed volume is
-\(V_s=\det[\mathbf{p}_1-\mathbf{p}_0,\mathbf{p}_2-\mathbf{p}_0,
-\mathbf{p}_3-\mathbf{p}_0]/6\). With fixed vertex indices this is a smooth
+:math:`V_s=\det[\mathbf{p}_1-\mathbf{p}_0,\mathbf{p}_2-\mathbf{p}_0, \mathbf{p}_3-\mathbf{p}_0]/6`. With fixed vertex indices this is a smooth
 polynomial of the point coordinates, so its coordinate gradient is well
 defined even when the tetrahedron is inverted. At zero volume, however,
 quality measures that divide by volume, normalize face normals, or invert
@@ -474,7 +473,7 @@ parameter changes from meters to millimeters, its numerical derivative
 changes by a factor of one thousand. Comparing raw gradient components for
 parameters with different units can therefore be misleading.
 
-A useful dimensionless sensitivity for output \(L\) and parameter \(q_i\),
+A useful dimensionless sensitivity for output :math:`L` and parameter :math:`q_i`,
 when both are nonzero, is
 
 .. math::
@@ -482,14 +481,14 @@ when both are nonzero, is
    S_i=\frac{q_i}{L}\frac{\partial L}{\partial q_i}.
 
 It estimates the fractional output change per fractional parameter change.
-It is undefined when \(L=0\) or \(q_i=0\), and may be inappropriate for
+It is undefined when :math:`L=0` or :math:`q_i=0`, and may be inappropriate for
 signed quantities or parameters whose zero has physical meaning. A scaled
 gradient can also be formed using characteristic parameter and objective
 scales. State the scaling when reporting sensitivities.
 
 The gradient identifies local change, not uncertainty by itself. To infer
 uncertainty in an output, one also needs a model of input uncertainty and
-correlations. For small perturbations with covariance matrix \(\Sigma_q\),
+correlations. For small perturbations with covariance matrix :math:`\Sigma_q`,
 a first-order estimate is
 
 .. math::
@@ -504,7 +503,7 @@ Gradient verification
 ^^^^^^^^^^^^^^^^^^^^^
 
 Automatic differentiation should be verified on representative inputs.
-For a scalar function and coordinate direction \(\mathbf{e}_i\), a central
+For a scalar function and coordinate direction :math:`\mathbf{e}_i`, a central
 finite-difference estimate is
 
 .. math::
@@ -513,8 +512,8 @@ finite-difference estimate is
       \frac{L(\mathbf{q}+h\mathbf{e}_i)-
             L(\mathbf{q}-h\mathbf{e}_i)}{2h}.
 
-Central differences have truncation error that decreases as \(h\) shrinks
-for a smooth function, but floating-point cancellation grows when \(h\) is
+Central differences have truncation error that decreases as :math:`h` shrinks
+for a smooth function, but floating-point cancellation grows when :math:`h` is
 too small. A range of step sizes is more informative than one selected
 value. Agreement should be judged relative to function and gradient scales,
 and the test point should be away from interpolation knots and branch
@@ -543,9 +542,9 @@ share the same erroneous approximation, they can agree and still be wrong
 relative to the intended continuous quantity.
 
 When testing a vector-valued output, compare Jacobian-vector products
-instead of every matrix entry. For a chosen direction \(\mathbf{v}\),
-compare \(J_F\mathbf{v}\) against a central difference of
-\(F(\mathbf{q}\pm h\mathbf{v})\). When testing a scalar objective with many
+instead of every matrix entry. For a chosen direction :math:`\mathbf{v}`,
+compare :math:`J_F\mathbf{v}` against a central difference of
+:math:`F(\mathbf{q}\pm h\mathbf{v})`. When testing a scalar objective with many
 inputs, compare the gradient's dot product with one or more directions.
 These checks scale to large parameter vectors and align with the products
 that forward- and reverse-mode AD compute directly.
@@ -561,9 +560,9 @@ single central value to match a unique derivative.
 Optimization and gradient meaning
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Suppose an objective \(L(\mathbf{q})\) measures a mismatch between a coil
+Suppose an objective :math:`L(\mathbf{q})` measures a mismatch between a coil
 field and a target field, a surface deviation, or a mesh quality penalty.
-Gradient-based optimization uses \(\nabla L\) to select parameter updates.
+Gradient-based optimization uses :math:`\nabla L` to select parameter updates.
 The update is meaningful only if the objective is differentiable enough in
 the explored region, the parameters are scaled sensibly, and the gradient is
 accurate for the discretization used.
@@ -575,7 +574,7 @@ crosses a nonsmooth topology change. Monitor both objective and geometric
 diagnostics during optimization, refine the discretization, and validate
 the final design independently of the gradient-based search.
 
-For an update \(\delta\mathbf{q}\), the gradient predicts the first-order
+For an update :math:`\delta\mathbf{q}`, the gradient predicts the first-order
 objective change
 
 .. math::
@@ -583,7 +582,7 @@ objective change
    \Delta L_{linear}=\nabla L(\mathbf{q})\cdot\delta\mathbf{q}.
 
 Compare this prediction with the actual change
-\(L(\mathbf{q}+\delta\mathbf{q})-L(\mathbf{q})\). A large disagreement
+:math:`L(\mathbf{q}+\delta\mathbf{q})-L(\mathbf{q})`. A large disagreement
 can mean the step is too large, the objective is strongly nonlinear, the
 iterate crossed a branch boundary, or the gradient is inaccurate. Agreement
 for one small step is a useful local check, not proof that the full

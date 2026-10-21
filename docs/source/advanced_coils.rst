@@ -16,8 +16,8 @@ and closure matter.
 Curve parameters and physical arc length
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Let the coil centerline be a regular closed curve \(\mathbf{x}(t)\). Its
-speed with respect to parameter \(t\) is \(v(t)=\|\mathbf{x}'(t)\|\), and
+Let the coil centerline be a regular closed curve :math:`\mathbf{x}(t)`. Its
+speed with respect to parameter :math:`t` is :math:`v(t)=\|\mathbf{x}'(t)\|`, and
 its arc length from the start is
 
 .. math::
@@ -27,9 +27,9 @@ its arc length from the start is
 
 An arbitrary parameter may advance quickly in one region and slowly in
 another. Equal parameter steps then do not correspond to equal physical
-distances. Arc length \(\ell\) removes this speed variation: the unit
-tangent is \(\mathbf{T}=d\mathbf{x}/d\ell\), with
-\(\|\mathbf{T}\|=1\).
+distances. Arc length :math:`\ell` removes this speed variation: the unit
+tangent is :math:`\mathbf{T}=d\mathbf{x}/d\ell`, with
+:math:`\|\mathbf{T}\|=1`.
 
 Coil APIs often use a normalized parameter
 
@@ -37,8 +37,8 @@ Coil APIs often use a normalized parameter
 
    s=\frac{\ell}{L},\qquad 0\le s<1.
 
-Equal steps in \(s\) correspond to equal fractions of total coil length,
-and the curve closes periodically at \(s=0\) and \(s=1\). The derivative
+Equal steps in :math:`s` correspond to equal fractions of total coil length,
+and the curve closes periodically at :math:`s=0` and :math:`s=1`. The derivative
 with respect to this normalized parameter is not a unit tangent:
 
 .. math::
@@ -48,11 +48,11 @@ with respect to this normalized parameter is not a unit tangent:
    \left\|\frac{d\mathbf{x}}{ds}\right\|=L.
 
 This distinction matters when interpreting derivatives or integrating along
-the coil. A line integral with respect to arc length uses \(d\ell=L,ds\),
-not simply \(ds\), unless the total length factor is included elsewhere.
+the coil. A line integral with respect to arc length uses :math:`d\ell=L,ds`,
+not simply :math:`ds`, unless the total length factor is included elsewhere.
 
 The tangent direction alone is not enough for finite-size geometry. A
-cross-section lies in the plane perpendicular to \(\mathbf{T}\), and this
+cross-section lies in the plane perpendicular to :math:`\mathbf{T}`, and this
 plane has infinitely many possible orientations around the tangent axis.
 Choosing one orientation consistently along the full curve is the frame
 problem.
@@ -61,8 +61,8 @@ Moving orthonormal frames
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 A moving orthonormal frame along the curve consists of three mutually
-perpendicular unit vectors \((\mathbf{T},\mathbf{e}_1,\mathbf{e}_2)\),
-where \(\mathbf{T}\) is tangent and \(\mathbf{e}_1,\mathbf{e}_2\) span
+perpendicular unit vectors :math:`(\mathbf{T},\mathbf{e}_1,\mathbf{e}_2)`,
+where :math:`\mathbf{T}` is tangent and :math:`\mathbf{e}_1,\mathbf{e}_2` span
 the normal plane. The frame must satisfy
 
 .. math::
@@ -73,8 +73,8 @@ the normal plane. The frame must satisfy
    \qquad \|\mathbf{T}\|=\|\mathbf{e}_1\|=\|\mathbf{e}_2\|=1.
 
 There is no unique frame determined by the centerline alone. If
-\((\mathbf{e}_1,\mathbf{e}_2)\) is one valid pair, rotating it by any
-angle \(\psi(s)\) in its plane gives another valid pair:
+:math:`(\mathbf{e}_1,\mathbf{e}_2)` is one valid pair, rotating it by any
+angle :math:`\psi(s)` in its plane gives another valid pair:
 
 .. math::
 
@@ -93,9 +93,9 @@ nearby objects.
 Frenet–Serret frames
 ^^^^^^^^^^^^^^^^^^^
 
-At points where curve curvature \(\kappa>0\), the Frenet frame chooses
-\(\mathbf{e}_1=\mathbf{N}\), the principal normal, and
-\(\mathbf{e}_2=\mathbf{B}=\mathbf{T}\times\mathbf{N}\), the binormal.
+At points where curve curvature :math:`\kappa>0`, the Frenet frame chooses
+:math:`\mathbf{e}_1=\mathbf{N}`, the principal normal, and
+:math:`\mathbf{e}_2=\mathbf{B}=\mathbf{T}\times\mathbf{N}`, the binormal.
 With arc length as parameter its equations are
 
 .. math::
@@ -104,11 +104,11 @@ With arc length as parameter its equations are
    \mathbf{N}'=-\kappa\mathbf{T}+\tau\mathbf{B},\qquad
    \mathbf{B}'=-\tau\mathbf{N},
 
-where primes denote arc-length derivatives and \(\tau\) is torsion. This
+where primes denote arc-length derivatives and :math:`\tau` is torsion. This
 frame follows the curve's instantaneous bending plane. It is mathematically
 natural when curvature is nonzero and the curve is sufficiently smooth.
 
-Its weakness is that it becomes undefined where \(\kappa=0\). Near a
+Its weakness is that it becomes undefined where :math:`\kappa=0`. Near a
 straight segment, the normal direction can swing rapidly in response to a
 small perturbation. At an inflection point, it may flip. A coil can be
 perfectly smooth while its Frenet frame is unstable or undefined, so using
@@ -136,11 +136,11 @@ frame, the derivatives can be written
    \qquad
    \mathbf{e}_2'=-\kappa_2\mathbf{T}.
 
-There is no extra \(\mathbf{e}_2\) component in \(\mathbf{e}_1'\) or
-\(\mathbf{e}_1\) component in \(\mathbf{e}_2'\); such components would
+There is no extra :math:`\mathbf{e}_2` component in :math:`\mathbf{e}_1'` or
+:math:`\mathbf{e}_1` component in :math:`\mathbf{e}_2'`; such components would
 represent spin about the tangent. RMFs can remain well behaved through
 zero-curvature points because they do not define a normal by normalizing
-\(\mathbf{T}'\).
+:math:`\mathbf{T}'`.
 
 “Rotation-minimizing” does not mean that the frame never rotates. As the
 tangent changes direction, the normal plane itself must turn. The frame
@@ -162,7 +162,7 @@ Closure, holonomy, and twist correction
 For a closed centerline, position and tangent return to their starting
 values after one circuit. A transported normal-plane frame need not return
 with the same orientation. After one loop it may be rotated by an angle
-\(\Delta\psi\) around the tangent. This accumulated rotation is a form of
+:math:`\Delta\psi` around the tangent. This accumulated rotation is a form of
 **holonomy**. It is a geometric effect of transporting directions around a
 closed path, not necessarily a numerical bug.
 
@@ -216,19 +216,19 @@ the result remains dependent on point spacing and interpolation.
 Sweeping a cross-section
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-Given a centerline \(\mathbf{x}(s)\) and an orthonormal frame
-\((\mathbf{T},\mathbf{e}_1,\mathbf{e}_2)\), a planar cross-section with
-coordinates \((a,b)\) can be swept along the curve by
+Given a centerline :math:`\mathbf{x}(s)` and an orthonormal frame
+:math:`(\mathbf{T},\mathbf{e}_1,\mathbf{e}_2)`, a planar cross-section with
+coordinates :math:`(a,b)` can be swept along the curve by
 
 .. math::
 
    \mathbf{y}(s,a,b)
       =\mathbf{x}(s)+a\mathbf{e}_1(s)+b\mathbf{e}_2(s).
 
-For a circular conductor of radius \(r\), use
-\(a=r\cos\alpha\), \(b=r\sin\alpha\). For a rectangular conductor,
-\((a,b)\) ranges over a rectangle. The centerline is the special case
-\(a=b=0\).
+For a circular conductor of radius :math:`r`, use
+:math:`a=r\cos\alpha`, :math:`b=r\sin\alpha`. For a rectangular conductor,
+:math:`(a,b)` ranges over a rectangle. The centerline is the special case
+:math:`a=b=0`.
 
 The sweep depends on both the cross-section and its orientation. Even if the
 centerline is fixed, changing frame twist changes a noncircular section's
@@ -246,9 +246,9 @@ cross-sections is connected to form the coil surface mesh.
 Local regularity of the sweep
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-To see when a swept volume locally folds, use arc length \(\ell\) and a
+To see when a swept volume locally folds, use arc length :math:`\ell` and a
 rotation-minimizing frame. Write the tangent's components of curvature as
-\(\kappa_1,\kappa_2\), so
+:math:`\kappa_1,\kappa_2`, so
 
 .. math::
 
@@ -256,7 +256,7 @@ rotation-minimizing frame. Write the tangent's components of curvature as
    \qquad \mathbf{e}_2'=-\kappa_2\mathbf{T}.
 
 For the sweep
-\(\mathbf{y}(\ell,a,b)=\mathbf{x}+a\mathbf{e}_1+b\mathbf{e}_2\),
+:math:`\mathbf{y}(\ell,a,b)=\mathbf{x}+a\mathbf{e}_1+b\mathbf{e}_2`,
 
 .. math::
 
@@ -271,14 +271,14 @@ The local volume Jacobian, up to orientation, is therefore
 
    J=1-a\kappa_1-b\kappa_2.
 
-When \(J=0\), the sweep loses rank in the longitudinal direction: nearby
+When :math:`J=0`, the sweep loses rank in the longitudinal direction: nearby
 cross-sections touch or fold locally. A useful rough condition for a
-circular cross-section of radius \(r\) is \(r\kappa<1\), where
-\(\kappa=\sqrt{\kappa_1^2+\kappa_2^2}\) is centerline curvature. This
+circular cross-section of radius :math:`r` is :math:`r\kappa<1`, where
+:math:`\kappa=\sqrt{\kappa_1^2+\kappa_2^2}` is centerline curvature. This
 ensures the tube radius is smaller than the local curvature radius at that
-point. For a rectangle with half-widths \(w_1,w_2\), the maximum directional
+point. For a rectangle with half-widths :math:`w_1,w_2`, the maximum directional
 curvature displacement must remain below one, approximately
-\(w_1|\kappa_1|+w_2|\kappa_2|<1\) in this frame.
+:math:`w_1|\kappa_1|+w_2|\kappa_2|<1` in this frame.
 
 These are local conditions. A tube can satisfy them everywhere and still
 intersect itself where non-neighboring parts of the centerline approach
@@ -290,7 +290,7 @@ Twisting frames and the sweep Jacobian
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 For a general orthonormal frame, its derivatives can include a twist rate
-\(\omega\):
+:math:`\omega`:
 
 .. math::
 
@@ -306,8 +306,8 @@ Then the sweep derivative includes cross-section-plane components:
    =(1-a\kappa_1-b\kappa_2)\mathbf{T}
      -b\omega\mathbf{e}_1+a\omega\mathbf{e}_2.
 
-The determinant with columns \((\mathbf{y}_\ell,\mathbf{y}_a,\mathbf{y}_b)\)
-still has magnitude \(|1-a\kappa_1-b\kappa_2|\), because the added twist
+The determinant with columns :math:`(\mathbf{y}_\ell,\mathbf{y}_a,\mathbf{y}_b)`
+still has magnitude :math:`|1-a\kappa_1-b\kappa_2|`, because the added twist
 terms lie within the cross-section plane and do not contribute to the
 component along its normal. However, twist changes the actual surface
 orientation and can make a rectangular coil collide with nearby components.
@@ -340,23 +340,23 @@ surface smoothness, volume, clearance, or field integrals.
 Worked example: a circular coil
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Consider a circular centerline of radius \(R\) in the \(xy\)-plane:
+Consider a circular centerline of radius :math:`R` in the :math:`xy`-plane:
 
 .. math::
 
    \mathbf{x}(\theta)=(R\cos\theta,R\sin\theta,0),
    \qquad 0\le\theta<2\pi.
 
-Its length is \(2\pi R\), and its curvature is \(1/R\). The Frenet normal
+Its length is :math:`2\pi R`, and its curvature is :math:`1/R`. The Frenet normal
 points toward the circle's center. A rotation-minimizing frame for this
 planar circle can be chosen with a radial in-plane direction and a constant
 out-of-plane direction; depending on initial choice and sign convention,
 this coincides with the Frenet frame up to an in-plane orientation choice.
 
-For a circular tube of cross-section radius \(r<R\), sweeping the disk
+For a circular tube of cross-section radius :math:`r<R`, sweeping the disk
 around the circle produces a regular ring torus. The local factor in the
-inner radial direction is \(1-r/R>0\); at \(r=R\), the inner side collapses
-onto the axis and the tube map becomes singular. For \(r>R\), the sweep
+inner radial direction is :math:`1-r/R>0`; at :math:`r=R`, the inner side collapses
+onto the axis and the tube map becomes singular. For :math:`r>R`, the sweep
 folds locally. This simple example shows why conductor thickness must be
 compared with local bend radius, not only with coil diameter.
 
@@ -383,10 +383,9 @@ That can rotate a rectangular cross-section abruptly even though the
 centerline itself barely changes. A rotation-minimizing frame instead
 transports the previous normal direction by the smallest rotation that maps
 the old tangent to the new tangent, followed by re-orthogonalization. For
-discrete unit tangents \(\mathbf{T}_i,\mathbf{T}_{i+1}\), the rotation axis
+discrete unit tangents :math:`\mathbf{T}_i,\mathbf{T}_{i+1}`, the rotation axis
 is proportional to their cross product and the rotation angle is
-\(\operatorname{atan2}(\lVert\mathbf{T}_i\times\mathbf{T}_{i+1}\rVert,
-\mathbf{T}_i\cdot\mathbf{T}_{i+1})\). Nearly antiparallel tangents require
+:math:`\operatorname{atan2}(\lVert\mathbf{T}_i\times\mathbf{T}_{i+1}\rVert, \mathbf{T}_i\cdot\mathbf{T}_{i+1})`. Nearly antiparallel tangents require
 a special policy because the rotation axis is then not uniquely determined.
 
 For a closed loop, transporting a frame once around may return it with a
@@ -453,7 +452,7 @@ Magnetostatic setting and assumptions
 
 The Biot–Savart law is used in magnetostatics: the current is steady, and
 the field is treated as time-independent. For a thin wire carrying current
-\(I\), the source is idealized as a one-dimensional curve. In vacuum, the
+:math:`I`, the source is idealized as a one-dimensional curve. In vacuum, the
 magnetic field contribution from a small oriented current element is
 proportional to the element's direction and inversely proportional to the
 square of its distance in the field's magnitude. In vector form, the
@@ -467,10 +466,10 @@ standard filament law is
              (\mathbf{r}-\mathbf{x}')}
             {\|\mathbf{r}-\mathbf{x}'\|^3}.
 
-Here \(\mathbf{x}'\) is the source location on the wire,
-\(d\boldsymbol{\ell}'\) points in the direction of conventional current,
-\(\mathbf{r}\) is the observation point, and
-\(\mu_0=4\pi\times10^{-7}\) henries per meter in SI. The prime marks a
+Here :math:`\mathbf{x}'` is the source location on the wire,
+:math:`d\boldsymbol{\ell}'` points in the direction of conventional current,
+:math:`\mathbf{r}` is the observation point, and
+:math:`\mu_0=4\pi\times10^{-7}` henries per meter in SI. The prime marks a
 source variable, not a derivative. The denominator is the cube of distance
 because the cross product's magnitude contains one factor of perpendicular
 distance; the resulting field magnitude from a short element decays as
@@ -486,7 +485,7 @@ simulation.
 The field of a filamentary coil
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-For a curve \(C\) carrying constant current \(I\), integrate the element
+For a curve :math:`C` carrying constant current :math:`I`, integrate the element
 contributions along the entire wire:
 
 .. math::
@@ -498,8 +497,8 @@ contributions along the entire wire:
              (\mathbf{r}-\mathbf{x}')}
             {\|\mathbf{r}-\mathbf{x}'\|^3}.
 
-If the curve is parameterized by \(\mathbf{x}(t)\), then
-\(d\boldsymbol{\ell}'=\mathbf{x}'(t)dt\), giving
+If the curve is parameterized by :math:`\mathbf{x}(t)`, then
+:math:`d\boldsymbol{\ell}'=\mathbf{x}'(t)dt`, giving
 
 .. math::
 
@@ -534,7 +533,7 @@ Parameterization invariance
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The integral describes the physical wire, not the speed of a chosen
-parameter. Let \(t=\phi(q)\) be a smooth, one-to-one reparameterization.
+parameter. Let :math:`t=\phi(q)` be a smooth, one-to-one reparameterization.
 Then
 
 .. math::
@@ -543,8 +542,8 @@ Then
       =\frac{d\mathbf{x}}{dt}\frac{dt}{dq},
    \qquad dt=\frac{dt}{dq}\,dq.
 
-The product \(\mathbf{x}'(t)dt\) becomes
-\((d\mathbf{x}/dq)dq\), so the physical line element and the integral are
+The product :math:`\mathbf{x}'(t)dt` becomes
+:math:`(d\mathbf{x}/dq)dq`, so the physical line element and the integral are
 unchanged if traversal orientation is preserved. If the parameter change
 reverses orientation, the line element changes sign and so does the field
 unless the current sign is reversed at the same time. This invariance is a
@@ -552,7 +551,7 @@ useful diagnostic: sampling uniformly in a poor parameter may reduce
 numerical accuracy, but it should not alter the exact continuous field.
 
 Units provide another check. In SI, current has units of amperes, line
-element and source distance have meters, and \(\mu_0\) has tesla-meters per
+element and source distance have meters, and :math:`\mu_0` has tesla-meters per
 ampere. The integral therefore has units of tesla. A result with a different
 unit scale often indicates that coordinate lengths and current units were
 mixed or that the constant was applied incorrectly.
@@ -560,9 +559,9 @@ mixed or that the constant was applied incorrectly.
 Worked check: an infinitely long straight wire
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-For an ideal straight wire carrying current \(I\), symmetry implies that
+For an ideal straight wire carrying current :math:`I`, symmetry implies that
 the magnetic field circles the wire and has constant magnitude on a circle
-of perpendicular radius \(\rho\). Integrating Biot–Savart along the full
+of perpendicular radius :math:`\rho`. Integrating Biot–Savart along the full
 infinite line gives
 
 .. math::
@@ -572,7 +571,7 @@ infinite line gives
 This exact result is useful for testing numerical implementations using a
 long finite approximation to a straight wire at observation points far from
 its ends. The field points according to the right-hand rule. It also shows
-that the field magnitude diverges like \(1/\rho\) as the observation point
+that the field magnitude diverges like :math:`1/\rho` as the observation point
 approaches an ideal filament. A physical wire does not have this singular
 current distribution at its center.
 
@@ -581,7 +580,7 @@ From a continuous curve to line segments
 
 The curve integral usually has no simple closed form for a complicated
 coil, so it is approximated by a sum. Sample the centerline at points
-\(\mathbf{x}_i\), and define segment vectors
+:math:`\mathbf{x}_i`, and define segment vectors
 
 .. math::
 
@@ -600,8 +599,8 @@ for a closed polygonal coil. A simple line-element approximation is
              (\mathbf{r}-\mathbf{x}_i)}
            {\|\mathbf{r}-\mathbf{x}_i\|^3}.
 
-Here \(\mathbf{x}_i\) is the chosen representative source point for the
-segment, such as its start or midpoint, and \(I_i\) is the segment current.
+Here :math:`\mathbf{x}_i` is the chosen representative source point for the
+segment, such as its start or midpoint, and :math:`I_i` is the segment current.
 The exact discrete formula depends on this source-point convention and on
 whether a segment is treated as a point element or integrated analytically
 as a finite straight segment. Segment length alone does not specify the
@@ -631,8 +630,8 @@ Worked derivation: exact field of one straight segment
 
 The point-element approximation assigns a representative point to a segment
 and evaluates the kernel there. For a straight segment, the integral can
-instead be evaluated analytically. Let its endpoints be \(\mathbf{x}_1\)
-and \(\mathbf{x}_2\), and let the query point be \(\mathbf{r}\). Define
+instead be evaluated analytically. Let its endpoints be :math:`\mathbf{x}_1`
+and :math:`\mathbf{x}_2`, and let the query point be :math:`\mathbf{r}`. Define
 
 .. math::
 
@@ -640,7 +639,7 @@ and \(\mathbf{x}_2\), and let the query point be \(\mathbf{r}\). Define
    \mathbf{R}_2=\mathbf{r}-\mathbf{x}_2,\qquad
    R_i=\lVert\mathbf{R}_i\rVert.
 
-For a straight segment carrying current \(I\) from endpoint 1 to endpoint
+For a straight segment carrying current :math:`I` from endpoint 1 to endpoint
 2, and a query not on its supporting line, the exact segment contribution
 is
 
@@ -656,8 +655,8 @@ The cross product fixes direction by the right-hand rule. The scalar factor
 encodes the endpoint angles and inverse distance to the wire. The formula
 has units of tesla: the cross-product ratio is dimensionless and the final
 parenthesis has units of inverse length, which combine with
-\(\mu_0 I\). Reversing the endpoints swaps \(\mathbf{R}_1\) and
-\(\mathbf{R}_2\), reversing the field sign as expected.
+:math:`\mu_0 I`. Reversing the endpoints swaps :math:`\mathbf{R}_1` and
+:math:`\mathbf{R}_2`, reversing the field sign as expected.
 
 For a query on the segment, the field is singular under the filament model.
 For a point on the extension of the segment but outside it, the cross product
@@ -721,9 +720,9 @@ magnitude scales approximately as
 
    B\sim\frac{\mu_0 I}{2\pi\rho}
 
-for perpendicular distance \(\rho\) small compared with the coil's local
+for perpendicular distance :math:`\rho` small compared with the coil's local
 radius of curvature and other geometric scales. The spatial derivative of
-the field then scales roughly like \(1/\rho^2\), making gradients even more
+the field then scales roughly like :math:`1/\rho^2`, making gradients even more
 sensitive.
 
 In a point-element discretization, a query exactly equal to a segment source
@@ -740,7 +739,7 @@ Filament versus finite-size conductor
 
 A filament model assumes current is concentrated on a one-dimensional
 centerline. A real conductor has a cross-section and a current density
-\(\mathbf{J}\) distributed over volume. In magnetostatics, the field of a
+:math:`\mathbf{J}` distributed over volume. In magnetostatics, the field of a
 volume current can be written
 
 .. math::
@@ -751,7 +750,7 @@ volume current can be written
              (\mathbf{r}-\mathbf{x}')}
             {\|\mathbf{r}-\mathbf{x}'\|^3}\,dV',
 
-where \(\Omega_c\) is the conductor volume. This accounts for spatial
+where :math:`\Omega_c` is the conductor volume. This accounts for spatial
 current distribution, subject to the assumptions of the magnetostatic
 model. Outside a sufficiently thin conductor and sufficiently far away,
 the filament approximation may be accurate. Near the conductor, its
@@ -768,16 +767,16 @@ Current orientation and coil reversal
 
 The sign of the field depends on current orientation. If the curve is
 reparameterized in reverse, then
-\(d\boldsymbol{\ell}'\mapsto-d\boldsymbol{\ell}'\), and the field changes
+:math:`d\boldsymbol{\ell}'\mapsto-d\boldsymbol{\ell}'`, and the field changes
 sign if the current value is left unchanged. To represent the same physical
 coil current after reversing the parameterization, also change
-\(I\mapsto-I\). This is important in coil sets because a geometric routine
+:math:`I\mapsto-I`. This is important in coil sets because a geometric routine
 may reverse coils to enforce a standard direction; current arrays must stay
 consistent with that direction.
 
 The cross product order is also part of the convention. The source element
 must be crossed with the vector from source to query:
-\(d\boldsymbol{\ell}'\times(\mathbf{r}-\mathbf{x}')\). Reversing this
+:math:`d\boldsymbol{\ell}'\times(\mathbf{r}-\mathbf{x}')`. Reversing this
 order negates the field. A right-hand-rule check on a simple loop is a good
 way to detect a sign error.
 
@@ -826,7 +825,7 @@ Summary and bridge to Chapter 13
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The Biot–Savart law integrates oriented current elements along a coil, with
-each contribution proportional to \(d\boldsymbol{\ell}\times\mathbf{r}\)
+each contribution proportional to :math:`d\boldsymbol{\ell}\times\mathbf{r}`
 and inversely proportional to distance cubed. The continuous result is
 invariant under smooth reparameterization when orientation is preserved; a
 discrete segment sum introduces quadrature and source-point errors. The
