@@ -23,10 +23,10 @@ fidelity to the source geometry.
 Vertices, connectivity, and geometric realization
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-A mesh begins with a set of **vertices** \(\mathbf{p}_i\in\mathbb{R}^3\).
+A mesh begins with a set of **vertices** :math:`\mathbf{p}_i\in\mathbb{R}^3`.
 Connectivity arrays identify which vertex indices form each edge, face, or
 cell. For example, a triangle may be stored as the ordered index triple
-\((i,j,k)\), meaning its vertices are \(\mathbf{p}_i,\mathbf{p}_j,\mathbf{p}_k\).
+:math:`(i,j,k)`, meaning its vertices are :math:`\mathbf{p}_i,\mathbf{p}_j,\mathbf{p}_k`.
 A tetrahedron is stored as an ordered quadruple. The indices are not merely
 storage details: they determine which elements share boundaries and how
 orientation is assigned.
@@ -61,7 +61,7 @@ one; its topology remains unchanged until connectivity changes.
 Orientation of triangles and signed area
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-An ordered triangle \((\mathbf{p}_0,\mathbf{p}_1,\mathbf{p}_2)\) has an
+An ordered triangle :math:`(\mathbf{p}_0,\mathbf{p}_1,\mathbf{p}_2)` has an
 oriented area vector
 
 .. math::
@@ -70,7 +70,7 @@ oriented area vector
       (\mathbf{p}_1-\mathbf{p}_0)\times
       (\mathbf{p}_2-\mathbf{p}_0).
 
-Its magnitude \(\|\mathbf{a}\|\) is the triangle's area, and its direction
+Its magnitude :math:`\|\mathbf{a}\|` is the triangle's area, and its direction
 is the unit normal determined by the vertex order. Swapping two vertices
 reverses the normal but leaves the unsigned area unchanged. Consistent
 triangle orientation allows neighboring faces to form a coherent oriented
@@ -87,8 +87,7 @@ parameter spacing is stretched.
 Orientation of tetrahedra and signed volume
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-For an ordered tetrahedron with vertices \(\mathbf{p}_0,\mathbf{p}_1,
-\mathbf{p}_2,\mathbf{p}_3\), its signed volume is
+For an ordered tetrahedron with vertices :math:`\mathbf{p}_0,\mathbf{p}_1, \mathbf{p}_2,\mathbf{p}_3`, its signed volume is
 
 .. math::
 
@@ -98,7 +97,7 @@ For an ordered tetrahedron with vertices \(\mathbf{p}_0,\mathbf{p}_1,
       \mathbf{p}_3-\mathbf{p}_0
    \end{bmatrix}.
 
-The absolute value \(|V_s|\) is the physical volume of a nondegenerate
+The absolute value :math:`|V_s|` is the physical volume of a nondegenerate
 tetrahedron. The sign records orientation according to the chosen vertex
 ordering. A negative sign is not negative physical volume, but in a mesh
 where all cells are expected to share an orientation, an unexpected sign
@@ -115,12 +114,12 @@ Worked determinant check
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 Take the unit tetrahedron with vertices
-\(\mathbf{p}_0=(0,0,0)\), \(\mathbf{p}_1=(1,0,0)\),
-\(\mathbf{p}_2=(0,1,0)\), and \(\mathbf{p}_3=(0,0,1)\). The edge matrix is
-the identity, so \(V_s=1/6\). Swapping \(\mathbf{p}_1\) and
-\(\mathbf{p}_2\) changes the determinant to \(-1\), giving the same
-physical volume but reversed orientation. Moving \(\mathbf{p}_3\) into the
-plane \(z=0\) makes the determinant zero and collapses the tetrahedron.
+:math:`\mathbf{p}_0=(0,0,0)`, :math:`\mathbf{p}_1=(1,0,0)`,
+:math:`\mathbf{p}_2=(0,1,0)`, and :math:`\mathbf{p}_3=(0,0,1)`. The edge matrix is
+the identity, so :math:`V_s=1/6`. Swapping :math:`\mathbf{p}_1` and
+:math:`\mathbf{p}_2` changes the determinant to :math:`-1`, giving the same
+physical volume but reversed orientation. Moving :math:`\mathbf{p}_3` into the
+plane :math:`z=0` makes the determinant zero and collapses the tetrahedron.
 
 This simple example underlies signed-Jacobian checks in a volume mesh.
 Orientation should be consistent with the intended order of cells and with
@@ -131,7 +130,7 @@ cells; preserve signs during validation.
 Structured surface grids and tetrahedralization
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Flux surfaces are often sampled on a structured grid in \((s,\theta,\phi)\).
+Flux surfaces are often sampled on a structured grid in :math:`(s,\theta,\phi)`.
 Adjacent points form quadrilateral surface patches or hexahedral blocks
 between neighboring radial layers. These blocks can be split into
 tetrahedra, producing a simplicial volume mesh compatible with many
@@ -205,7 +204,7 @@ The boundary operator: algebra of connectivity
 
 Connectivity and orientation can be formalized with a **boundary
 operator**. It takes an oriented element to the oriented collection of its
-faces. For an oriented edge from vertex \(v_0\) to \(v_1\),
+faces. For an oriented edge from vertex :math:`v_0` to :math:`v_1`,
 
 .. math::
 
@@ -239,8 +238,8 @@ missing, duplicated, or oriented identically on both sides, the cancellation
 fails and indicates a connectivity or orientation error.
 
 In matrix form, mesh incidence can be stored as boundary matrices
-\(B_k\), with entries \(0,1,-1\) describing which \((k-1)\)-faces bound
-each oriented \(k\)-element. The identity becomes
+:math:`B_k`, with entries :math:`0,1,-1` describing which :math:`(k-1)`-faces bound
+each oriented :math:`k`-element. The identity becomes
 
 .. math::
 
@@ -254,15 +253,15 @@ degeneracy checked by Jacobians and measures.
 Worked example: two tetrahedra sharing a face
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Let tetrahedron \(K_1=[v_0,v_1,v_2,v_3]\) and tetrahedron
-\(K_2=[v_0,v_2,v_1,v_4]\) share the face with vertices
-\(v_0,v_1,v_2\). The shared face occurs in the two oriented boundaries in
-opposite orders. When \(\partial K_1+\partial K_2\) is formed, those two
+Let tetrahedron :math:`K_1=[v_0,v_1,v_2,v_3]` and tetrahedron
+:math:`K_2=[v_0,v_2,v_1,v_4]` share the face with vertices
+:math:`v_0,v_1,v_2`. The shared face occurs in the two oriented boundaries in
+opposite orders. When :math:`\partial K_1+\partial K_2` is formed, those two
 copies cancel. The remaining faces form the outside boundary of the pair of
 tetrahedra.
 
 If the second tetrahedron were instead ordered
-\([v_0,v_1,v_2,v_4]\), the shared face would have the same induced
+:math:`[v_0,v_1,v_2,v_4]`, the shared face would have the same induced
 orientation in both boundaries. The geometry might still appear filled, but
 the oriented cell complex would be inconsistent. Signed-volume checks and
 face-orientation checks together can expose this class of error.
@@ -280,10 +279,10 @@ closed, orientable triangulated surface, the Euler characteristic is
 
    \chi=V-E+F,
 
-where \(V\), \(E\), and \(F\) are the counts of vertices, undirected edges,
-and triangular faces. For a surface of genus \(g\),
-\(\chi=2-2g\): a sphere-like surface has \(\chi=2\), while a torus has
-\(\chi=0\). A flux surface with toroidal topology should therefore have
+where :math:`V`, :math:`E`, and :math:`F` are the counts of vertices, undirected edges,
+and triangular faces. For a surface of genus :math:`g`,
+:math:`\chi=2-2g`: a sphere-like surface has :math:`\chi=2`, while a torus has
+:math:`\chi=0`. A flux surface with toroidal topology should therefore have
 Euler characteristic zero when represented as a correctly connected closed
 orientable mesh. This is only a global consistency check: different errors
 can cancel in the counts, so it does not replace local incidence and
@@ -316,7 +315,7 @@ different features. A positive signed volume only confirms nonzero
 orientation; it does not mean a cell is well shaped. A cell can have a
 positive but tiny volume and still be unusable.
 
-For a tetrahedron with edge matrix \(A\), its determinant measures volume
+For a tetrahedron with edge matrix :math:`A`, its determinant measures volume
 scaling while its singular values measure stretching in independent
 directions. If the smallest singular value is tiny compared with the largest,
 the tetrahedron is nearly flat or needle-like, and solving geometric or
@@ -324,7 +323,7 @@ physical systems on it may amplify error. This connects element quality to
 the matrix conditioning from Chapter 2.
 
 For a linear tetrahedron, take reference coordinates
-\(\boldsymbol{\xi}=(\xi_1,\xi_2,\xi_3)\) on the unit reference simplex and
+:math:`\boldsymbol{\xi}=(\xi_1,\xi_2,\xi_3)` on the unit reference simplex and
 map them to physical coordinates by
 
 .. math::
@@ -335,8 +334,8 @@ map them to physical coordinates by
    A=[\mathbf{p}_1-\mathbf{p}_0\;\;\mathbf{p}_2-\mathbf{p}_0\;\;
       \mathbf{p}_3-\mathbf{p}_0].
 
-The mapping Jacobian is the constant matrix \(A\), and the physical volume
-is \(|\det A|/6\). Its singular values describe stretching of the reference
+The mapping Jacobian is the constant matrix :math:`A`, and the physical volume
+is :math:`|\det A|/6`. Its singular values describe stretching of the reference
 element. Their ratio
 
 .. math::
@@ -355,7 +354,7 @@ One scale-independent tetrahedron quality measure is
    q_V=\frac{12(3|V|)^{2/3}}
             {\sum_{i<j}\|\mathbf{p}_i-\mathbf{p}_j\|^2}.
 
-For a regular tetrahedron, \(q_V=1\); it approaches zero as the tetrahedron
+For a regular tetrahedron, :math:`q_V=1`; it approaches zero as the tetrahedron
 becomes flat or extremely stretched. This metric is useful for illustrating
 shape quality, but other definitions are common and downstream tools may
 prefer dihedral-angle, radius-ratio, or scaled-Jacobian metrics. Always
@@ -371,7 +370,7 @@ A signed scaled Jacobian for the edge matrix can be formed as
         \|\mathbf{p}_3-\mathbf{p}_0\|}.
 
 It is dimensionless and its sign records orientation. A value near zero
-signals that the three edge directions from \(\mathbf{p}_0\) nearly lie in
+signals that the three edge directions from :math:`\mathbf{p}_0` nearly lie in
 a plane. However, it depends on which vertex is selected as the origin of
 the edge matrix; robust element quality measures usually evaluate all
 relevant corners or use a symmetric construction.
@@ -400,15 +399,15 @@ boundary, and cell volumes approximate the source region. Increasing the
 number of elements can improve the approximation only if connectivity,
 orientation, and point generation remain correct.
 
-For a circular arc of curvature \(\kappa=1/R\) approximated by a chord of
-length \(h\), the maximum sagitta (distance between arc and chord at the
+For a circular arc of curvature :math:`\kappa=1/R` approximated by a chord of
+length :math:`h`, the maximum sagitta (distance between arc and chord at the
 midpoint) is approximately
 
 .. math::
 
    e\approx\frac{\kappa h^2}{8}
 
-when \(h\) is small compared with the radius. The quadratic dependence on
+when :math:`h` is small compared with the radius. The quadratic dependence on
 edge length explains why halving the edge size can reduce local position
 error by roughly a factor of four in a smooth, well-behaved region. Normal
 direction error typically decreases more slowly, on the order of curvature

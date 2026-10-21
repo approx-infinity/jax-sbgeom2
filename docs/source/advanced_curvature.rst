@@ -19,15 +19,15 @@ because coil geometry and moving frames rely on it.
 Curvature of a plane curve
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Start with a regular curve \(\mathbf{x}(t)\), where
-\(\mathbf{x}'(t)\ne\mathbf{0}\). Its unit tangent is
+Start with a regular curve :math:`\mathbf{x}(t)`, where
+:math:`\mathbf{x}'(t)\ne\mathbf{0}`. Its unit tangent is
 
 .. math::
 
    \mathbf{T}(t)=\frac{\mathbf{x}'(t)}{\|\mathbf{x}'(t)\|}.
 
 The curve's direction changes as we move along it. Curvature measures the
-rate of this change with respect to physical arc length \(\ell\), not with
+rate of this change with respect to physical arc length :math:`\ell`, not with
 respect to an arbitrary parameter:
 
 .. math::
@@ -36,15 +36,15 @@ respect to an arbitrary parameter:
    \qquad
    \kappa=\left\|\frac{d\mathbf{T}}{d\ell}\right\|.
 
-The vector \(\boldsymbol{\kappa}\) points toward the instantaneous center of
-bending, and its magnitude \(\kappa\) is the scalar curvature. A straight
-line has zero curvature. A circle of radius \(R\) has curvature
-\(1/R\): smaller circles turn more sharply. Curvature has units of inverse
+The vector :math:`\boldsymbol{\kappa}` points toward the instantaneous center of
+bending, and its magnitude :math:`\kappa` is the scalar curvature. A straight
+line has zero curvature. A circle of radius :math:`R` has curvature
+:math:`1/R`: smaller circles turn more sharply. Curvature has units of inverse
 length.
 
 If the curve is parameterized by arc length, its speed is one and
-\(\boldsymbol{\kappa}=\mathbf{x}''(\ell)\). For a general parameter \(t\),
-write \(v=\|\mathbf{x}'(t)\|\). Since \(d/d\ell=(1/v)d/dt\), the curvature
+:math:`\boldsymbol{\kappa}=\mathbf{x}''(\ell)`. For a general parameter :math:`t`,
+write :math:`v=\|\mathbf{x}'(t)\|`. Since :math:`d/d\ell=(1/v)d/dt`, the curvature
 vector is
 
 .. math::
@@ -66,7 +66,7 @@ the derivatives in the expression, but not the physical curvature.
 
 The osculating circle is the circle that best matches a sufficiently smooth
 curve near a point to second order. Its radius is the **radius of curvature**
-\(\rho=1/\kappa\) when \(\kappa>0\). When curvature is zero, the osculating
+:math:`\rho=1/\kappa` when :math:`\kappa>0`. When curvature is zero, the osculating
 radius is infinite, consistent with a locally straight curve. This local
 circle is a useful approximation, not a claim that the curve remains circular
 over a finite interval.
@@ -81,7 +81,7 @@ At a point where curvature is nonzero, define the principal normal
    \mathbf{N}=\frac{d\mathbf{T}/d\ell}{\kappa},
    \qquad \mathbf{B}=\mathbf{T}\times\mathbf{N}.
 
-The three unit vectors \((\mathbf{T},\mathbf{N},\mathbf{B})\) form the
+The three unit vectors :math:`(\mathbf{T},\mathbf{N},\mathbf{B})` form the
 Frenet frame. For a sufficiently smooth curve, their derivatives with
 respect to arc length satisfy the Frenet–Serret equations:
 
@@ -91,12 +91,12 @@ respect to arc length satisfy the Frenet–Serret equations:
    \frac{d\mathbf{N}}{d\ell}=-\kappa\mathbf{T}+\tau\mathbf{B},\qquad
    \frac{d\mathbf{B}}{d\ell}=-\tau\mathbf{N}.
 
-The scalar \(\tau\) is **torsion**, which measures how the curve twists out
+The scalar :math:`\tau` is **torsion**, which measures how the curve twists out
 of its osculating plane. A planar curve has zero torsion wherever the Frenet
 frame is defined. Like curvature, torsion has units of inverse length.
 
-The Frenet frame has a limitation: it depends on \(\kappa>0\). At a point
-where curvature vanishes, the direction of \(\mathbf{N}\) is undefined or
+The Frenet frame has a limitation: it depends on :math:`\kappa>0`. At a point
+where curvature vanishes, the direction of :math:`\mathbf{N}` is undefined or
 may change abruptly. Near such points, small numerical errors can cause large
 frame rotations. This is one reason finite-size coil constructions often
 use rotation-minimizing frames instead of Frenet frames; those frames are
@@ -113,8 +113,8 @@ therefore need adequate resolution and should be checked under refinement.
 Surface normals and their derivatives
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Let \(\mathbf{x}(u,v)\) be a regular surface with a chosen unit normal
-\(\mathbf{n}(u,v)\). The normal is perpendicular to both tangent vectors:
+Let :math:`\mathbf{x}(u,v)` be a regular surface with a chosen unit normal
+:math:`\mathbf{n}(u,v)`. The normal is perpendicular to both tangent vectors:
 
 .. math::
 
@@ -141,9 +141,9 @@ of the unit normal along tangent directions:
 
    S(\mathbf{w})=-D_{\mathbf{w}}\mathbf{n}.
 
-Here \(\mathbf{w}\) is tangent and \(D_{\mathbf{w}}\mathbf{n}\) is the
+Here :math:`\mathbf{w}` is tangent and :math:`D_{\mathbf{w}}\mathbf{n}` is the
 directional derivative of the normal as one moves along the surface in
-direction \(\mathbf{w}\). Because the derivative is tangent, \(S\) maps the
+direction :math:`\mathbf{w}`. Because the derivative is tangent, :math:`S` maps the
 tangent plane to itself. Some texts define the shape operator without the
 minus sign; every signed curvature then changes sign. Stating the convention
 is essential when comparing formulas or software.
@@ -166,10 +166,10 @@ above, define its coefficients by
    \qquad i,j\in\{u,v\}.
 
 This formula follows by differentiating
-\(\mathbf{n}\cdot\mathbf{x}_j=0\):
-\(\mathbf{n}_i\cdot\mathbf{x}_j=-\mathbf{n}\cdot\mathbf{x}_{ij}\), and
-\(S(\mathbf{x}_i)=-\mathbf{n}_i\), so
-\(S(\mathbf{x}_i)\cdot\mathbf{x}_j=b_{ij}\). The second fundamental form
+:math:`\mathbf{n}\cdot\mathbf{x}_j=0`:
+:math:`\mathbf{n}_i\cdot\mathbf{x}_j=-\mathbf{n}\cdot\mathbf{x}_{ij}`, and
+:math:`S(\mathbf{x}_i)=-\mathbf{n}_i`, so
+:math:`S(\mathbf{x}_i)\cdot\mathbf{x}_j=b_{ij}`. The second fundamental form
 therefore measures the normal component of second derivatives of the
 parameterization.
 
@@ -183,14 +183,14 @@ The matrix
    N=\mathbf{n}\cdot\mathbf{x}_{vv},
 
 is symmetric for a sufficiently smooth parameterization because mixed
-partial derivatives agree. Do not confuse the coefficient named \(N\) here
-with the principal normal \(\mathbf{N}\) of a curve; context and bold type
-distinguish them. The coefficients \(E,F,G\) from the first fundamental
-form describe dot products of first derivatives, while \(L,M,N\) describe
+partial derivatives agree. Do not confuse the coefficient named :math:`N` here
+with the principal normal :math:`\mathbf{N}` of a curve; context and bold type
+distinguish them. The coefficients :math:`E,F,G` from the first fundamental
+form describe dot products of first derivatives, while :math:`L,M,N` describe
 normal components of second derivatives.
 
-If a tangent displacement has coordinate components \(d\mathbf{q}), the
-quadratic expression \(d\mathbf{q}^T b\,d\mathbf{q}\) gives the normal
+If a tangent displacement has coordinate components :math:`d\mathbf{q}`, the
+quadratic expression :math:`d\mathbf{q}^T b\,d\mathbf{q}` gives the normal
 component of the surface's second-order displacement, up to the usual
 Taylor factor of one half. It is a local measure of bending in a selected
 tangent direction. Unlike the first fundamental form, the second fundamental
@@ -199,8 +199,8 @@ form changes sign when the chosen normal is reversed.
 Shape operator in coordinates
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The metric matrix \(g\) converts coordinate components of tangent vectors
-into inner products, while \(b\) records the second fundamental form. The
+The metric matrix :math:`g` converts coordinate components of tangent vectors
+into inner products, while :math:`b` records the second fundamental form. The
 coordinate matrix of the shape operator is
 
 .. math::
@@ -208,18 +208,17 @@ coordinate matrix of the shape operator is
    [S]=g^{-1}b.
 
 This is generally not a symmetric matrix under the ordinary Euclidean dot
-product on coordinate tuples, because \((u,v)\) are not necessarily
+product on coordinate tuples, because :math:`(u,v)` are not necessarily
 orthonormal coordinates. It is self-adjoint with respect to the surface
-metric: for tangent vectors \(\mathbf{a},\mathbf{c}\),
-\(\langle S\mathbf{a},\mathbf{c}\rangle_g
-=\langle\mathbf{a},S\mathbf{c}\rangle_g\). This ensures its eigenvalues
+metric: for tangent vectors :math:`\mathbf{a},\mathbf{c}`,
+:math:`\langle S\mathbf{a},\mathbf{c}\rangle_g =\langle\mathbf{a},S\mathbf{c}\rangle_g`. This ensures its eigenvalues
 are real and its principal directions can be chosen perpendicular in the
 physical tangent-plane metric.
 
 The matrix formula also clarifies the role of the two fundamental forms:
 the first fundamental form is needed to interpret coordinate components as
 physical tangent directions, and the second says how those directions bend.
-Using only \(b\) while ignoring \(g\) would treat coordinate directions as
+Using only :math:`b` while ignoring :math:`g` would treat coordinate directions as
 though they were orthonormal, which is generally incorrect.
 
 Principal curvatures and directions
@@ -228,21 +227,21 @@ Principal curvatures and directions
 The eigenvectors of the shape operator are the **principal directions**.
 Along such a direction, the normal changes parallel to the direction itself.
 The corresponding eigenvalues are the **principal curvatures**, denoted
-\(k_1\) and \(k_2\):
+:math:`k_1` and :math:`k_2`:
 
 .. math::
 
    S(\mathbf{e}_i)=k_i\mathbf{e}_i,\qquad i=1,2.
 
-For a unit tangent direction \(\mathbf{w}\), its normal curvature is
-\(\langle S\mathbf{w},\mathbf{w}\rangle\). The principal curvatures are
+For a unit tangent direction :math:`\mathbf{w}`, its normal curvature is
+:math:`\langle S\mathbf{w},\mathbf{w}\rangle`. The principal curvatures are
 the maximum and minimum values of this normal curvature over all unit tangent
 directions, under the stated sign convention. The principal directions are
 orthogonal when the surface is regular and the shape operator is treated
 with the induced metric.
 
 Every tangent direction has some combination of the principal curvatures.
-If \(\mathbf{w}=\cos\alpha\,\mathbf{e}_1+\sin\alpha\,\mathbf{e}_2\),
+If :math:`\mathbf{w}=\cos\alpha\,\mathbf{e}_1+\sin\alpha\,\mathbf{e}_2`,
 then its normal curvature is
 
 .. math::
@@ -251,7 +250,7 @@ then its normal curvature is
 
 This is Euler's formula for normal curvature. It explains why a surface can
 bend differently in different directions at the same point. At an umbilic
-point, \(k_1=k_2\), and every tangent direction is principal; a sphere is
+point, :math:`k_1=k_2`, and every tangent direction is principal; a sphere is
 umbilic everywhere.
 
 Mean and Gaussian curvature
@@ -267,21 +266,21 @@ Two commonly used scalar summaries are the **mean curvature** and
 
 Mean curvature is the average signed bending in the two principal directions.
 Gaussian curvature is their product and records the local type of bending.
-Both have units of inverse length for \(H\), and inverse length squared for
-\(K\).
+Both have units of inverse length for :math:`H`, and inverse length squared for
+:math:`K`.
 
-The possible signs of \(K\) have direct geometric interpretations:
+The possible signs of :math:`K` have direct geometric interpretations:
 
-* If \(K>0\), the principal curvatures have the same sign. The surface bends
+* If :math:`K>0`, the principal curvatures have the same sign. The surface bends
   to the same side in both principal directions, as at a sphere-like point.
-* If \(K<0\), the principal curvatures have opposite signs. The surface is
+* If :math:`K<0`, the principal curvatures have opposite signs. The surface is
   saddle-like: it bends toward one side in one direction and the other side
   in a perpendicular direction.
-* If \(K=0\), at least one principal curvature vanishes. A cylinder has zero
+* If :math:`K=0`, at least one principal curvature vanishes. A cylinder has zero
   curvature along its axis and nonzero curvature around its circumference.
 
-The sign of \(H\) depends on orientation under our convention; the sign of
-\(K\) does not. Mean curvature is useful in surface evolution and in
+The sign of :math:`H` depends on orientation under our convention; the sign of
+:math:`K` does not. Mean curvature is useful in surface evolution and in
 describing average bending. Gaussian curvature has a deeper intrinsic
 property: it can be computed from the first fundamental form and its
 derivatives alone. This is the content of the Theorema Egregium. It means
@@ -292,10 +291,10 @@ does not have this same intrinsic invariance.
 Example: sphere and cylinder
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-For a sphere of radius \(R\) with outward unit normal
-\(\mathbf{n}=\mathbf{x}/R\), moving in a tangent direction changes the
-normal by \(D_{\mathbf{w}}\mathbf{n}=\mathbf{w}/R\). Under
-\(S=-D\mathbf{n}\),
+For a sphere of radius :math:`R` with outward unit normal
+:math:`\mathbf{n}=\mathbf{x}/R`, moving in a tangent direction changes the
+normal by :math:`D_{\mathbf{w}}\mathbf{n}=\mathbf{w}/R`. Under
+:math:`S=-D\mathbf{n}`,
 
 .. math::
 
@@ -304,20 +303,20 @@ normal by \(D_{\mathbf{w}}\mathbf{n}=\mathbf{w}/R\). Under
 
 The negative principal curvatures indicate that the outward normal points
 away from the sphere's center and the shape operator includes a minus sign.
-If the inward normal were selected, both principal curvatures and \(H\)
-would be positive, while \(K\) would remain positive.
+If the inward normal were selected, both principal curvatures and :math:`H`
+would be positive, while :math:`K` would remain positive.
 
-For a circular cylinder of radius \(R\), the outward normal turns around the
+For a circular cylinder of radius :math:`R`, the outward normal turns around the
 circumference but does not change along the axis. With this convention, one
-principal curvature is \(-1/R\) and the other is zero. Therefore
-\(H=-1/(2R)\) and \(K=0\). The cylinder is curved in space but intrinsically
+principal curvature is :math:`-1/R` and the other is zero. Therefore
+:math:`H=-1/(2R)` and :math:`K=0`. The cylinder is curved in space but intrinsically
 flat: its Gaussian curvature vanishes, consistent with its ability to be
 unrolled onto a plane without stretching.
 
 Orientation and coordinate dependence
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Reversing the unit normal changes \(\mathbf{n}\) to \(-\mathbf{n}\). The
+Reversing the unit normal changes :math:`\mathbf{n}` to :math:`-\mathbf{n}`. The
 shape operator and second fundamental form then change sign, so both
 principal curvatures and mean curvature change sign. Gaussian curvature,
 being a product of two principal curvatures, is unchanged. This is why
@@ -326,8 +325,8 @@ are important.
 
 Changing surface coordinates does not change the principal curvatures or the
 geometric tangent directions they represent, although their coordinate
-components change. The matrices \(g\) and \(b\) transform differently, and
-the coordinate matrix \(g^{-1}b\) changes by the corresponding change of
+components change. The matrices :math:`g` and :math:`b` transform differently, and
+the coordinate matrix :math:`g^{-1}b` changes by the corresponding change of
 basis. Its eigenvalues remain the same under an invertible coordinate
 change. This is analogous to representing the same linear map in different
 bases.
@@ -342,27 +341,27 @@ Curvature and normal offsets
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Curvature controls how nearby normal-offset surfaces change size. For a
-constant signed offset distance \(d\), define
+constant signed offset distance :math:`d`, define
 
 .. math::
 
    \mathbf{x}_d=\mathbf{x}+d\mathbf{n}.
 
-With the convention \(S=-D\mathbf{n}\), the derivative of this map in a
-principal direction \(\mathbf{e}_i\) is
+With the convention :math:`S=-D\mathbf{n}`, the derivative of this map in a
+principal direction :math:`\mathbf{e}_i` is
 
 .. math::
 
    D_{\mathbf{e}_i}\mathbf{x}_d
    = (1-dk_i)\mathbf{e}_i.
 
-Thus a local tangent length in that direction is scaled by \(1-dk_i\), and
+Thus a local tangent length in that direction is scaled by :math:`1-dk_i`, and
 the local area scale relative to the original surface is
-\((1-dk_1)(1-dk_2)\), as long as the offset remains regular and the factors
+:math:`(1-dk_1)(1-dk_2)`, as long as the offset remains regular and the factors
 have the intended orientation. When one factor reaches zero, the offset map
 loses rank in that principal direction and can develop a focal singularity.
-For an outward sphere, \(k_i=-1/R\), so an outward offset has scale
-\(1+d/R\), correctly increasing the radius from \(R\) to \(R+d\).
+For an outward sphere, :math:`k_i=-1/R`, so an outward offset has scale
+:math:`1+d/R`, correctly increasing the radius from :math:`R` to :math:`R+d`.
 
 This is a local condition only. Even if neither factor vanishes, offset
 parts from distant regions can intersect globally. Chapter 10 examines
@@ -382,23 +381,23 @@ Curvature should therefore be evaluated with adequate spectral or mesh
 resolution and checked under refinement.
 
 The normal itself requires a regular surface parameterization. If
-\(\mathbf{x}_u\times\mathbf{x}_v\) is nearly zero, normalization magnifies
+:math:`\mathbf{x}_u\times\mathbf{x}_v` is nearly zero, normalization magnifies
 errors; differentiating that normal can magnify them again. A spike in
 curvature near a point may indicate genuine sharp bending, but it may also
 indicate parameter degeneracy, noisy derivatives, or a coordinate chart
 problem. Diagnostics should compare the area scale, tangent conditioning,
 and curvature together.
 
-When computing the shape operator numerically, one may form \(g\) and \(b\)
+When computing the shape operator numerically, one may form :math:`g` and :math:`b`
 and solve the generalized eigenvalue problem
 
 .. math::
 
    b\mathbf{c}=k\,g\mathbf{c},
 
-rather than explicitly invert \(g\). This is typically a better numerical
-formulation when \(g\) is ill-conditioned. The generalized eigenvalues are
-the principal curvatures, and the coordinate eigenvectors \(\mathbf{c}\)
+rather than explicitly invert :math:`g`. This is typically a better numerical
+formulation when :math:`g` is ill-conditioned. The generalized eigenvalues are
+the principal curvatures, and the coordinate eigenvectors :math:`\mathbf{c}`
 specify principal directions. Near an umbilic point, the eigenvalues are
 nearly equal and the individual principal directions can vary sharply even
 though the curvature values themselves are stable; the direction basis is
@@ -417,7 +416,7 @@ Summary and bridge to Chapter 6
 
 Curve curvature measures tangent change per unit arc length. Surface
 curvature comes from how the unit normal changes along tangent directions.
-Under the convention \(S=-D\mathbf{n}\), the principal curvatures are the
+Under the convention :math:`S=-D\mathbf{n}`, the principal curvatures are the
 eigenvalues of the shape operator, the mean curvature is their average, and
 the Gaussian curvature is their product. Reversing the normal reverses
 signed principal and mean curvature but leaves Gaussian curvature unchanged.
